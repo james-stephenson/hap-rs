@@ -1,5 +1,5 @@
 use futures::future::{BoxFuture, FutureExt};
-use hyper::{Body, body::Buf};
+use hyper::Body;
 use log::{debug, info};
 use std::{ops::Deref, str};
 use uuid::Uuid;
@@ -51,13 +51,13 @@ impl TlvHandlerExt for Pairings {
 
     fn parse(&self, body: Body) -> BoxFuture<'_, Result<HandlerType, tlv::ErrorContainer>> {
         async {
-            let aggregated_body = hyper::body::aggregate(body)
+            let body_bytes = hyper::body::to_bytes(body)
                 .await
                 .map_err(|_| tlv::ErrorContainer::new(StepNumber::Unknown as u8, tlv::Error::Unknown))?;
 
-            debug!("received body: {:?}", aggregated_body.chunk());
+            debug!("received body: {:?}", &body_bytes[..]);
 
-            let mut decoded = tlv::decode(aggregated_body.chunk());
+            let mut decoded = tlv::decode(&body_bytes[..]);
             if decoded.get(&(Type::State as u8)) != Some(&vec![1]) {
                 return Err(tlv::ErrorContainer::new(0, tlv::Error::Unknown));
             }
