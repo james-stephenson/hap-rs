@@ -27,6 +27,7 @@ permissions:
   contents: write
   issues: read
   pull-requests: write
+  statuses: write # reports the result of those checks
 
 concurrency:
   group: release
@@ -124,6 +125,11 @@ jobs:
             [ -n "$id" ] || { echo "::error::the check $file did not start"; exit 1; }
             echo "$file: ${{ github.server_url }}/$GH_REPO/actions/runs/$id"
             gh run watch "$id" --exit-status --interval 10 > /dev/null || { echo "::error::the check $file failed, so nothing was merged"; exit 1; }
+            # A protected branch does not count a check that was started by hand, so report what each job of it said.
+            gh run view "$id" --json jobs --jq '.jobs[] | select(.conclusion == "success") | .name' | while read -r job; do
+              gh api "repos/$GH_REPO/statuses/$head" -f state=success -f "context=$job" -f "description=Started by the Release workflow" \
+                -f "target_url=${{ github.server_url }}/$GH_REPO/actions/runs/$id" > /dev/null
+            done
           done
           gh pr merge "$number" --squash --match-head-commit "$head"
           tree="$(git rev-parse HEAD^{tree})"
