@@ -1,0 +1,49 @@
+#!/bin/bash
+# Builds the programs of this repository for one kind of computer, and packs them in dist/NAME-VERSION-TARGET.tar.gz.
+# The Release workflow starts one job with it for each line of scripts/release-targets.txt.
+#
+# Usage: scripts/release-target.sh VERSION TARGET
+#
+# The archive has the programs, the README and the license. When scripts/release-pack.sh exists, it gets the folder and
+# the target, and can put more in. A Linux target is built with zig, so it needs no other compiler; with musl the program
+# is static and runs on any distribution. This file belongs to rust-template; change it there (docs/templates.md).
+set -euo pipefail
+cd "$(dirname "$0")/.."
+version=$1
+target=$2
+
+rustup toolchain install # the one in rust-toolchain.toml, when there is one
+rustup target add "$target"
+build=(cargo build)
+case $target in
+  *-linux-*)
+    if ! command -v cargo-zigbuild > /dev/null; then
+      python3 -m venv "${RUNNER_TEMP:-/tmp}/zigbuild"
+      "${RUNNER_TEMP:-/tmp}/zigbuild/bin/pip" install --quiet cargo-zigbuild==0.25.1 # brings zig with it
+      export PATH="${RUNNER_TEMP:-/tmp}/zigbuild/bin:$PATH"
+    fi
+    build=(cargo zigbuild)
+    ;;
+esac
+"${build[@]}" --workspace --bins --release --locked --target "$target"
+
+name="$(basename "$(git rev-parse --show-toplevel)")"
+[ -z "${GH_REPO:-}" ] || name="${GH_REPO#*/}"
+name="$name-$version-$target"
+rm -rf "dist/$name"
+mkdir -p "dist/$name"
+cargo metadata --no-deps --format-version 1 |
+  python3 -c 'import json, sys
+for package in json.load(sys.stdin)["packages"]:
+    for target in package["targets"]:
+        if "bin" in target["kind"]:
+            print(target["name"])' |
+  while read -r program; do
+    case $target in *-windows-*) program="$program.exe" ;; esac
+    cp "target/$target/release/$program" "dist/$name/"
+  done
+for file in README.md LICENSE*; do [ ! -f "$file" ] || cp "$file" "dist/$name/"; done
+[ ! -x scripts/release-pack.sh ] || scripts/release-pack.sh "dist/$name" "$target"
+# Leaves out the metadata that macOS would add, which makes tar on Linux print warnings.
+COPYFILE_DISABLE=1 tar --no-xattrs -C dist -czf "dist/$name.tar.gz" "$name"
+rm -rf "dist/$name"

@@ -6,6 +6,7 @@
   release.py notes VERSION [--files DIR]           print the release notes; DIR has the files that are attached
   release.py check --base REV --branch NAME --title TITLE [--body-file FILE]
                                                    Semantic Versioning in a pull request
+  release.py targets                               what scripts/release-targets.txt lists, as JSON
   release.py --self-test
 
 .github/workflows/release.yml runs these. This file belongs to base-template; change it there (docs/templates.md).
@@ -14,6 +15,7 @@ Exit code: 0 when it worked, 1 when a check found a problem, 2 when a release is
 import argparse
 import datetime
 import hashlib
+import json
 import os
 import re
 import subprocess
@@ -73,7 +75,7 @@ def version_file():
     cargo = ROOT / "Cargo.toml"
     if cargo.is_file():
         return cargo, re.compile(r'(^\[(?:workspace\.)?package\]\n(?:(?!\[).*\n)*?version = ")([^"]+)(")', re.M)
-    for path in sorted(ROOT.glob("*/__init__.py")):
+    for path in sorted([*ROOT.glob("src/*/__init__.py"), *ROOT.glob("*/__init__.py")]):
         if re.search(r'^__version__ = "', path.read_text(encoding="utf-8"), re.M):
             return path, re.compile(r'(^__version__ = ")([^"]+)(")', re.M)
     if (ROOT / "VERSION").is_file():
@@ -300,6 +302,11 @@ def notes(version, files):
     return "\n\n".join(out) + "\n"
 
 
+def targets(text):
+    """One target on each line; `#` starts a comment."""
+    return [line.split("#")[0].strip() for line in text.splitlines() if line.split("#")[0].strip()]
+
+
 def self_test():
     def c(kind, breaking=False):
         return ("abc", kind, None, "x", breaking)
@@ -346,6 +353,7 @@ def self_test():
         ("breaking said in the description", check_title("fix: x", "a\nBREAKING CHANGE: y", [broken]), []),
         ("a title above its commits", check_title("feat: x", "", [fix]), []),
     ]
+    cases.append(("targets", targets("# a\n\nx86_64-unknown-linux-musl # b\n aarch64-apple-darwin\n"), ["x86_64-unknown-linux-musl", "aarch64-apple-darwin"]))
     for bad in ("1.2", "v1.2.3", "01.2.3", "1.2.3+build", "latest"):
         try:
             parse(bad)
@@ -365,6 +373,7 @@ def main():
     sub = p.add_subparsers(dest="command")
     sub.add_parser("plan").add_argument("--version", default="")
     sub.add_parser("apply").add_argument("new")
+    sub.add_parser("targets")
     n = sub.add_parser("notes")
     n.add_argument("version")
     n.add_argument("--files")
@@ -378,6 +387,9 @@ def main():
         return 0 if self_test() else 1
     if a.command == "plan":
         print("\n".join(f"{k}={v}" for k, v in plan(a.version.strip()).items()))
+    elif a.command == "targets":
+        path = ROOT / "scripts" / "release-targets.txt"
+        print(json.dumps(targets(path.read_text(encoding="utf-8")) if path.is_file() else []))
     elif a.command == "apply":
         parse(a.new)
         apply(a.new)

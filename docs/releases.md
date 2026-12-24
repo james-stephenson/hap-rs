@@ -53,7 +53,11 @@ This is enforced:
 | `NAME-VERSION-TARGET.tar.gz`, one for each kind of computer, with the target as Rust names it | A release with programs |
 | `NAME-VERSION.EXTENSION`, such as `agw-mcp-1.2.3.pyz` | A release with files that run on every computer |
 
-`scripts/release-files.sh VERSION` builds what a repository ships and leaves it in `dist/`. Without that script a release has the source only. A file is never added to a published release, or replaced.
+- **Programs** are built side by side, one job for each line of `scripts/release-targets.txt`. `scripts/release-target.sh VERSION TARGET` builds one of them and leaves the archive in `dist/`. A template for a language can bring that script.
+- **Anything else** is built by `scripts/release-files.sh VERSION`, also in `dist/`.
+- A repository with neither has the source only.
+
+When one of them fails, nothing is merged, tagged or published. A file is never added to a published release, or replaced.
 
 ## Notes
 

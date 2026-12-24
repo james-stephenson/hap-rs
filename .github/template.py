@@ -210,6 +210,22 @@ def git(root, *args, owner=None):
     return got.stdout.strip()
 
 
+def push_url(origin, repo):
+    """The address of a repository in the form that this clone uses, so that a push has the same rights."""
+    return re.sub(r"([:/])[^/:]+/[^/]+?(\.git)?/?$", rf"\g<1>{repo}.git", origin)
+
+
+def push(root, repo, branch):
+    """Push like this clone does. With SSH the key decides; the login of gh often may not change a workflow."""
+    url = push_url(git(ROOT, "remote", "get-url", "origin"), repo)
+    try:
+        git(root, "push", "--quiet", "--force", url, f"HEAD:refs/heads/{branch}", owner=repo.split("/")[0] if url.startswith("http") else None)
+    except CannotRun as error:
+        if "workflow" in str(error) and "scope" in str(error):
+            raise CannotRun("the login of gh may not change a workflow. Run this from a clone that uses SSH, or: gh auth refresh -s workflow") from error
+        raise
+
+
 def clone(repo, to, tag=None):
     git(None, "clone", "--quiet", *(["--branch", tag, "--depth", "1"] if tag else []), f"https://github.com/{repo}.git", str(to), owner=repo.split("/")[0])
     return to
@@ -277,7 +293,7 @@ def update(repo, parent, dry):
         git(root, "switch", "--quiet", "-c", branch)
         git(root, "add", "-A")
         git(root, "commit", "--quiet", "--no-verify", "-m", title)
-        git(root, "push", "--quiet", "--force", "origin", f"HEAD:refs/heads/{branch}", owner=owner)
+        push(root, repo, branch)
         files = "\n".join(f"- {what.capitalize()} `{path}`" for what, path in changes) or "- Only the version"
         body = "\n\n".join([
             "## Summary", f"- Take {name} {new}" + (f", from {old}." if old else ".") + "\n\nIssue: none, an update of the template\nDocs: no state change",
@@ -380,6 +396,8 @@ def self_test():
         expect("an exception needs a reason", len(check(leaf)), 1)
         put(base, CONFIG, '[provides]\nname = "base"\nowned = ["gone.txt"]\nsections = []\nstarter = []\n')
         expect("an offered file that is missing", len(check(base)), 1)
+    expect("the address with SSH", push_url("git@github-personal:o/base.git", "o/mid"), "git@github-personal:o/mid.git")
+    expect("the address with HTTPS", push_url("https://github.com/o/base", "p/mid"), "https://github.com/p/mid.git")
     expect("a new minor version of a template", title_type(True, "1.0.0", "1.1.0", ""), ("feat", ""))
     expect("a new patch of a template", title_type(True, "1.0.0", "1.0.1", ""), ("fix", ""))
     expect("a breaking template", title_type(True, "0.1.0", "0.2.0", "### Breaking changes\n"), ("feat", "!"))
