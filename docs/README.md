@@ -18,6 +18,12 @@ not in anyone's notes or local files.
 You need current stable Rust (`rustup update stable`). Importing Apple's HomeKit definitions also needs a Mac and
 Python 3 (see [../codegen/gen/README.md](../codegen/gen/README.md)).
 
+## GitHub issues
+
+Each unfinished roadmap item has an issue with the same ID, for discussion and for a pull request to close. The
+roadmap holds the state; if the two disagree, the roadmap is right and the issue is corrected. A new item gets a
+roadmap row and an issue in the same pull request.
+
 ## Keeping it current
 
 Every pull request leaves these files true as of its own merge: statuses, next actions, new decisions and new
