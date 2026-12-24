@@ -139,6 +139,7 @@ Rules for the whole body:
 | Outcome | How |
 | --- | --- |
 | Work is merged | The pull request says `Closes #N`, with the real number |
+| Work is merged but the issue stays open | The pull request says `Refs #N`, and the issue says what is left. This does not close it |
 | Experiment is finished | The result is written into the body, then the issue is closed as completed |
 | Decision is made | It is recorded in `docs/decisions.md`, then the issue is closed as completed |
 | Will not be done, is not a fault, or is replaced | Closed as not planned, with a comment that gives the reason or the replacing number |
@@ -166,6 +167,16 @@ python3 .github/check_issues.py                                                 
 ```
 
 Run it on the draft before filing an issue, and on the issue before starting work on it.
+
+The `conventional` check runs it on every pull request, with the script and the standard from `main`. The description must have one of these, or the check fails:
+
+| The description says | What is required |
+| --- | --- |
+| `Closes #N` | The issue meets this standard and has neither `needs-detail` nor `blocked` |
+| `Refs #N` | The issue meets this standard and does not have `needs-detail` |
+| `Issue: none, <reason>` | A reason. Only for a change too small to describe, such as a typo |
+
+After correcting an issue, run the failed job again; the issue is read each time.
 
 ## 13. A complete example
 

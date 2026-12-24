@@ -54,6 +54,9 @@ Issues follow [`docs/issues.md`](docs/issues.md). Check a draft before filing it
 This repository is a fork, and `gh` uses the upstream repository by default. Always pass `-R james-stephenson/hap-rs`
 to `gh issue` and `gh pr`, or the text is posted upstream.
 
+A pull request says `Closes #N`, or `Refs #N` when the issue stays open. The `conventional` check fails when that issue
+does not meet the standard.
+
 ## Keeping docs/ in step
 
 Plans, state and decisions live in [`docs/`](docs/README.md), and every pull request leaves them true as of its own

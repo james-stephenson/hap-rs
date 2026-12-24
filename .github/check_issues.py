@@ -4,6 +4,7 @@
   check_issues.py [NUMBER ...]                              issues that exist; every open issue when no number is given
   check_issues.py --draft FILE --title TITLE --labels A,B   a body that is not filed yet
   check_issues.py --template TYPE                           print an empty body
+  check_issues.py --pull-request                            the issues named by the description in $BODY
   check_issues.py --self-test
 
 Exit code: 0 when everything passes, 1 when something does not, 2 when the check could not run.
@@ -19,7 +20,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 TYPES = ("bug", "feature", "task", "experiment", "decision")
 SEVERITIES = ("P1", "P2", "P3")
-FIELDS = "number,title,labels,milestone,body"
+FIELDS = "number,title,labels,milestone,body,url"
+CLOSES = re.compile(r"\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?):?\s+#(\d+)", re.I)
+REFS = re.compile(r"\brefs?:?\s+#(\d+)", re.I)
+NO_ISSUE = re.compile(r"^\W*Issue: none\b[\s,.:;-]*(.*)$", re.I | re.M)
 ITEM_CODE = re.compile(r"^(?:[A-Z]{1,3}-?[A-Z]?\d+[a-z]?|[A-Z])(?: \([^)]*\))?: ")
 TYPE_PREFIX = re.compile(r"^(?:bug|defect|feature|enhancement|task|spec|experiment|decision|decide)\b[^:]{0,6}: ", re.I)
 
@@ -104,13 +108,59 @@ def check(title, labels, body, milestone, required):
     return problems
 
 
+def links(description):
+    """Return (closes, refs, reason): issue numbers, and the reason of an `Issue: none` line, None without one."""
+    text = re.sub(r"<!--.*?-->|```.*?```|`[^`\n]*`", "", (description or "").replace("\r\n", "\n"), flags=re.S)
+    closes = sorted({int(n) for n in CLOSES.findall(text)})
+    refs = sorted({int(n) for n in REFS.findall(text)} - set(closes))
+    none = NO_ISSUE.search(text)
+    return closes, refs, none.group(1).strip() if none else None
+
+
+def check_link(issue, closes, required):
+    """Return why this pull request must not be merged for the issue it names."""
+    labels = [x["name"] for x in issue["labels"]]
+    if "/pull/" in issue["url"]:
+        return ["is a pull request, not an issue"]
+    if "status" in labels:
+        return ["is the status issue, which holds the order and is never closed"] if closes else []
+    problems = check(issue["title"], labels, issue["body"], issue["milestone"], required)
+    if "needs-detail" in labels:
+        problems.append("has the label needs-detail: fill in its sections, then remove the label")
+    if closes and "blocked" in labels:
+        problems.append("is blocked: remove the label if that is over, or say `Refs` instead of `Closes`")
+    return problems
+
+
+def check_pull_request(description, required):
+    closes, refs, reason = links(description)
+    if not closes and not refs:
+        if reason:
+            print(f"no issue: {reason}")
+            return True
+        print("::error::the description names no issue. Add `Closes #N`, `Refs #N` for work that leaves the issue open, "
+              "or a line `Issue: none, <reason>` (docs/issues.md, section 9)")
+        return False
+    ok = True
+    for n in closes + refs:
+        problems = check_link(gh_json("issue", "view", str(n), "--json", FIELDS), n in closes, required)
+        for p in problems:
+            print(f"::error::#{n} {p}")
+        if not problems:
+            print(f"#{n} ok")
+        ok = ok and not problems
+    if not ok:
+        print("Correct the issue, then run this job again: python3 .github/check_issues.py N shows the same problems.")
+    return ok
+
+
 def gh_json(*args):
     """Run gh on the repository that `origin` names: in a fork, gh would otherwise use the upstream repository.
 
     When several accounts are signed in, the owner's is used for this process only; the active one does not change.
     """
     url = subprocess.run(["git", "-C", str(ROOT), "remote", "get-url", "origin"], capture_output=True, text=True).stdout
-    found = re.search(r"[:/]([^/:]+)/([^/]+?)(?:\.git)?\s*$", url)
+    found = re.search(r"[:/]([^/:]+)/([^/]+?)(?:\.git)?\s*$", "/" + os.environ.get("GITHUB_REPOSITORY", "") if os.environ.get("GITHUB_ACTIONS") else url)
     if not found:
         raise RuntimeError("the remote `origin` does not name a GitHub repository")
     owner, name = found.groups()
@@ -168,7 +218,42 @@ def self_test(required):
         failed += not ok
         if not ok:
             print(f"FAIL {name}: {got}")
-    print(f"{len(cases) - failed} of {len(cases)} passed")
+    texts = [
+        ("closes", "Closes #50", ([50], [], None)),
+        ("in a list, any case", "- closes #5\n- Fixes: #6", ([5, 6], [], None)),
+        ("refs", "Refs #56, which stays open. Closes #85", ([85], [56], None)),
+        ("both for one issue", "Refs #5. Closes #5", ([5], [], None)),
+        ("no issue, with a reason", "Issue: none, a typo", ([], [], "a typo")),
+        ("no issue, without a reason", "Issue: none", ([], [], "")),
+        ("a bare mention", "See #7 and `Closes #8`", ([], [], None)),
+        ("the template's guidance", "<!-- Closes #9 -->", ([], [], None)),
+        ("another repository", "Closes owner/repo#9", ([], [], None)),
+        ("nothing", "", ([], [], None)),
+    ]
+    issue = {"title": good, "body": body("task"), "milestone": 1, "url": "https://github.com/o/r/issues/1"}
+    gates = [
+        ("closes a ready issue", ["task"], True, issue["url"], None),
+        ("closes a stub", ["task", "needs-detail"], True, issue["url"], "needs-detail"),
+        ("refers to a stub", ["task", "needs-detail"], False, issue["url"], "needs-detail"),
+        ("closes the status issue", ["status"], True, issue["url"], "never closed"),
+        ("names a pull request", ["task"], True, "https://github.com/o/r/pull/1", "not an issue"),
+    ]
+    for name, text, expect in texts:
+        if links(text) != expect:
+            failed += 1
+            print(f"FAIL {name}: {links(text)}")
+    for name, labels, closes, url, expect in gates:
+        got = check_link({**issue, "labels": [{"name": x} for x in labels], "url": url}, closes, required)
+        if not (got == [] if expect is None else len(got) == 1 and expect in got[0]):
+            failed += 1
+            print(f"FAIL {name}: {got}")
+    held = {**issue, "labels": [{"name": "task"}, {"name": "blocked"}], "body": body("task", **{"Depends on": "#2"})}
+    for closes, expect in ((True, 1), (False, 0)):
+        if len(check_link(held, closes, required)) != expect:
+            failed += 1
+            print(f"FAIL a blocked issue, closes={closes}")
+    total = len(cases) + len(texts) + len(gates) + 2
+    print(f"{total - failed} of {total} passed")
     return failed == 0
 
 
@@ -180,10 +265,13 @@ def main():
     p.add_argument("--labels", default="")
     p.add_argument("--template", choices=TYPES)
     p.add_argument("--self-test", action="store_true")
+    p.add_argument("--pull-request", action="store_true")
     a = p.parse_args()
     required = required_sections()
     if a.self_test:
         return 0 if self_test(required) else 1
+    if a.pull_request:
+        return 0 if check_pull_request(os.environ.get("BODY"), required) else 1
     if a.template:
         filled = {"Acceptance": "- [ ] ", "Cause": "Suspected: ", "Reproduce": "1. ", "Depends on": "None"}
         print("\n\n".join(f"## {n}\n{filled.get(n, '')}".rstrip("\n") for n in required[a.template]))
