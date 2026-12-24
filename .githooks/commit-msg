@@ -1,9 +1,10 @@
 #!/bin/sh
 # Conventional Commits for every commit made here (see CONTRIBUTING.md). Enable with
-# `git config core.hooksPath .githooks`. Without homebase-cli the check is left to CI.
-cli=$(command -v homebase-cli 2>/dev/null || echo "$HOME/.local/bin/homebase-cli")
-if [ ! -x "$cli" ]; then
-  echo "commit-msg: homebase-cli is not installed; the conventional check runs on the pull request" >&2
-  exit 0
+# `git config core.hooksPath .githooks`.
+header=$(sed -e '/^#/d' "$1" | sed -n '1p')
+case "$header" in "Merge "*|"Revert "*|"fixup! "*|"squash! "*) exit 0 ;; esac
+types='build|chore|ci|docs|feat|fix|perf|refactor|revert|style|test'
+if ! printf '%s\n' "$header" | grep -qE "^($types)(\([a-z0-9._/-]+\))?!?: [^ ].*[^.]$" || [ "${#header}" -gt 100 ]; then
+  echo "commit-msg: '$header' is not a Conventional Commits header (<type>(<scope>): <description>, at most 100 characters)" >&2
+  exit 1
 fi
-exec "$cli" check-commit "$1"

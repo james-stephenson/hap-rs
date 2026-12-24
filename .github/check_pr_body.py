@@ -1,5 +1,4 @@
-"""Fail when a required PR section is missing or holds only the template's guidance (same rule as
-the homebase-rs git tool)."""
+"""Fail when a required pull request section is missing or holds only the template's guidance."""
 import os
 import re
 import sys

@@ -1,31 +1,24 @@
 #!/bin/sh
-# Before a push: the branch name and every commit being pushed must follow the convention (see CONTRIBUTING.md).
-# Commits already on the remote are not rechecked, so history from before the convention never blocks a push.
-cli=$(command -v homebase-cli 2>/dev/null || echo "$HOME/.local/bin/homebase-cli")
-if [ ! -x "$cli" ]; then
-  echo "pre-push: homebase-cli is not installed; the conventional check runs on the pull request" >&2
-  exit 0
-fi
-zero() { echo "$1" | grep -qE '^0+$'; }
+# Before a push: the branch name and each new commit's header must follow the convention (see CONTRIBUTING.md).
+# Commits already on the remote are not rechecked, so older history never blocks a push.
+types='build|chore|ci|docs|feat|fix|perf|refactor|revert|style|test'
+hooks=$(dirname "$0")
+zero() { printf '%s' "$1" | grep -qE '^0+$'; }
+message=$(mktemp) || exit 1
+trap 'rm -f "$message"' EXIT
 while read -r lref lsha rref rsha; do
   case "$lref" in refs/heads/*) ;; *) continue ;; esac
-  zero "$lsha" && continue  # deleting a remote branch
+  zero "$lsha" && continue # deleting a remote branch
   branch=${lref#refs/heads/}
-  if ! "$cli" check-branch "$branch"; then
-    echo "pre-push: rename the branch: git branch -m <type>/<kebab-case-description>" >&2
+  if ! printf '%s\n' "$branch" | grep -qE "^(($types)/[a-z0-9]+(-[a-z0-9]+)*|release/v[0-9]+\.[0-9]+\.[0-9]+(-[a-z0-9.]+)?)$"; then
+    echo "pre-push: branch '$branch' must be <type>/<kebab-case> or release/vX.Y.Z" >&2
     exit 1
   fi
-  if zero "$rsha"; then
-    base=$(git merge-base origin/main "$lsha" 2>/dev/null) || continue  # no shared history: branch name only
-    range="$base..$lsha"
-  else
-    range="$rsha..$lsha"
-  fi
-  for c in $(git rev-list --no-merges "$range"); do
-    if ! git log -1 --format=%B "$c" | "$cli" check-commit -; then
-      echo "pre-push: commit $(git log -1 --format='%h %s' "$c") is not conventional; reword it with git rebase -i" >&2
-      exit 1
-    fi
+  range="$rsha..$lsha"
+  if zero "$rsha" || ! git cat-file -e "$rsha^{commit}" 2>/dev/null; then range="origin/main..$lsha"; fi
+  for commit in $(git rev-list --no-merges "$range"); do
+    git log -1 --format=%B "$commit" >"$message"
+    "$hooks/commit-msg" "$message" || exit 1
   done
 done
 exit 0

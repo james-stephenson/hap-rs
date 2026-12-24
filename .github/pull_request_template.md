@@ -1,7 +1,8 @@
 <!--
 Title: a Conventional Commits header for the whole change, e.g. `feat(codegen): import HomeKit metadata 889`.
 It becomes the squash-merge commit. Branch: `<type>/<kebab-case>`. Every section below must be filled in;
-the `conventional` check fails on an empty one. `git action=pr` in homebase-rs fills Changes and Files for you.
+the `conventional` check fails on an empty one.
+If nothing about the project's state or decisions changes, add a line: `Docs: no state change`.
 -->
 
 ## Summary
@@ -32,4 +33,5 @@ the `conventional` check fails on an empty one. `git action=pr` in homebase-rs f
 
 - [ ] Branch name, title and every commit follow Conventional Commits
 - [ ] `cargo test --workspace` and `cargo fmt --all -- --check` pass locally
+- [ ] `docs/` is true as of this merge (roadmap status and next action, decisions)
 - [ ] README updated where behavior changed

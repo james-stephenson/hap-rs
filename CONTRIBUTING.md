@@ -3,7 +3,7 @@
 Every commit, branch and pull request follows [Conventional Commits 1.0.0](https://www.conventionalcommits.org),
 with the rules of commitlint's `@commitlint/config-conventional`. The `conventional` check enforces them on every
 pull request. To check them before pushing too, run `git config core.hooksPath .githooks` once per clone (the hooks
-use `homebase-cli` when it is installed).
+check the branch name and commit headers).
 
 History from before this convention is left as it is.
 
@@ -46,10 +46,11 @@ cargo test --workspace
 `cargo run -p hap-codegen`. Change the templates in `codegen/src/main.rs` rather than
 the generated files.
 
-## Roadmap
+## Keeping docs/ in step
 
-The plan of record is [`docs/roadmap.md`](docs/roadmap.md). A pull request that changes the status of an item on it
-updates it in the same change.
+Plans, state and decisions live in [`docs/`](docs/README.md), and every pull request leaves them true as of its own
+merge. The `conventional` check fails one that changes nothing under `docs/`, unless its description has a line
+starting `Docs: no state change`. Nothing needed to continue the work is kept outside the repository.
 
 ## Syncing from upstream
 
