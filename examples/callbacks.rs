@@ -1,15 +1,24 @@
-use tokio;
+//! Reacting to a controller with synchronous and asynchronous callbacks, and reporting a change from the accessory.
+//!
+//! Run `cargo run --example callbacks` and add the lightbulb in the Home app with the code 111-22-333.
+
+use std::time::Duration;
 
 use hap::{
-    Config, MacAddress, Pin, Result,
+    Config, HapType, MacAddress, Pin, Result,
     accessory::{AccessoryCategory, AccessoryInformation, lightbulb::LightbulbAccessory},
-    characteristic::CharacteristicCallbacks,
+    characteristic::{AsyncCharacteristicCallbacks, CharacteristicCallbacks},
+    futures::future::FutureExt,
+    serde_json::Value,
     server::{IpServer, Server},
     storage::{FileStorage, Storage},
 };
 
 #[tokio::main]
 async fn main() -> Result<()> {
+    std::env::set_var("RUST_LOG", "hap=debug");
+    env_logger::init();
+
     let mut lightbulb = LightbulbAccessory::new(
         1,
         AccessoryInformation {
@@ -18,20 +27,38 @@ async fn main() -> Result<()> {
         },
     )?;
 
+    // Synchronous callbacks, for work that returns at once. `on_read` can supply a new value by returning `Some`.
     lightbulb.lightbulb.power_state.on_read(Some(|| {
-        println!("power_state characteristic read");
+        println!("power state read");
         Ok(None)
     }));
     lightbulb
         .lightbulb
         .power_state
-        .on_update(Some(|current_val: &bool, new_val: &bool| {
-            println!("power_state characteristic updated from {} to {}", current_val, new_val);
+        .on_update(Some(|old: &bool, new: &bool| {
+            println!("power state changed from {old} to {new}");
             Ok(())
         }));
 
-    let mut storage = FileStorage::current_dir().await?;
+    // Asynchronous callbacks, for work that waits, such as talking to hardware.
+    if let Some(brightness) = lightbulb.lightbulb.brightness.as_mut() {
+        brightness.on_read_async(Some(|| {
+            async {
+                println!("brightness read");
+                Ok(None)
+            }
+            .boxed()
+        }));
+        brightness.on_update_async(Some(|old: i32, new: i32| {
+            async move {
+                println!("brightness changed from {old} to {new}");
+                Ok(())
+            }
+            .boxed()
+        }));
+    }
 
+    let mut storage = FileStorage::current_dir().await?;
     let config = match storage.load_config().await {
         Ok(mut config) => {
             config.redetermine_local_ip();
@@ -52,12 +79,28 @@ async fn main() -> Result<()> {
     };
 
     let server = IpServer::new(config, storage).await?;
-    server.add_accessory(lightbulb).await?;
+    let lightbulb = server.add_accessory(lightbulb).await?;
 
     let handle = server.run_handle();
 
-    std::env::set_var("RUST_LOG", "hap=debug");
-    env_logger::init();
+    // As if someone used a switch on the wall: set the value after the server has started, and controllers that
+    // subscribed are told. This also runs the update callbacks.
+    let wall_switch = async {
+        let mut on = false;
+        loop {
+            tokio::time::sleep(Duration::from_secs(10)).await;
+            on = !on;
+            let mut accessory = lightbulb.lock().await;
+            let power = accessory
+                .get_mut_service(HapType::Lightbulb)
+                .and_then(|service| service.get_mut_characteristic(HapType::PowerState))
+                .expect("a lightbulb has a power state");
+            power.set_value(Value::Bool(on)).await?;
+        }
+        #[allow(unreachable_code)]
+        Ok(())
+    };
 
-    handle.await
+    futures::try_join!(handle, wall_switch)?;
+    Ok(())
 }

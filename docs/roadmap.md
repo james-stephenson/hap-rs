@@ -85,7 +85,7 @@ Found by reading the code; write a test that shows each one before fixing it.
 | H2 | Commit `Cargo.lock`, so builds and examples are reproducible | Planned | [#18](https://github.com/james-stephenson/hap-rs/issues/18) |
 | H3 | Clear the clippy backlog (1,125 warnings on 2026-12-23, mostly in generated code), then check clippy in CI | Planned | [#19](https://github.com/james-stephenson/hap-rs/issues/19) |
 | H4 | Protect `main` with the CI checks and make releases immutable | Done | [#20](https://github.com/james-stephenson/hap-rs/issues/20) |
-| H5 | Make `hap-codegen` delete examples for services Apple removes; today a stale example stays behind | Planned | [#21](https://github.com/james-stephenson/hap-rs/issues/21) |
+| H5 | `hap-codegen` writes and deletes no examples (#53) | Done | [#21](https://github.com/james-stephenson/hap-rs/issues/21) |
 
 ## Not planned
 
