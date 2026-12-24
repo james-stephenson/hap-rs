@@ -1,0 +1,56 @@
+# Decisions and pitfalls
+
+Add an entry when a choice would otherwise be argued again or a problem rediscovered. Change an entry when the
+choice changes.
+
+## How work is done
+
+- **One small change per branch.** `<type>/<kebab-case>`, never a commit on `main`. Format check and tests pass, the
+  branch is pushed and a pull request opened before the next change starts.
+- **The owner decides when to merge.** A passing check is not approval.
+- **Conventional Commits, squash merges only.** The pull request title and description become the commit on `main`.
+  Merged branches are deleted. History from before the convention stays as it is.
+- **`main` has no branch protection** (roadmap H4), so nothing on GitHub blocks a merge with a failing check.
+
+## Toolchain and CI
+
+- **Current stable Rust only.** No beta or nightly, locally or in CI. `rustfmt.toml` holds stable options only, and
+  generated modules are excluded with `#[rustfmt::skip]` where they are declared (the `ignore` option is
+  nightly-only).
+- **CI is small on purpose.** One Linux job (format check and `cargo test --workspace`) plus the `conventional`
+  check, on pull requests only. No macOS or Windows runners, no run on `main`, no dependency cache, and
+  `actions/checkout` as the only action. A direct push to `main` is therefore unchecked.
+
+## Dependencies
+
+### Pair setup on srp 0.6
+
+HAP needs the session key K = H(S) and the RFC 5054 client proof
+M1 = H(H(N) xor H(g) | H(I) | s | A | B | K). srp 0.6's `process_reply` returns the raw premaster secret S and
+checks M1 = H(A | B | S), so using it breaks pairing with Apple devices. `pair_setup.rs` builds the verifier and B
+with srp, derives K in `compute_shared_secret` and checks the proof in `verify_client_proof`.
+
+Upstream's unmerged `dependency-updates` branch passes the literal `Pair-Setup` where the PIN-derived verifier
+belongs; do not copy it. `test_compute_shared_secret_matches_srp_0_5` pins K to what srp 0.5 produced. Keep it
+passing through any srp change.
+
+### Stay on the digest 0.10 generation for now
+
+sha2 0.10, hkdf 0.12 and srp 0.6 belong together. Moving to the newest RustCrypto crates waits for a stable srp 0.7
+(roadmap S1), because a release candidate is a poor base for the pairing code.
+
+## HomeKit definitions
+
+- **Follow Apple.** What Apple removes from its metadata is removed here, as a breaking change.
+- **Apple reuses IDs.** `22E` was the Tap Management service and is now the Preferred Wi-Fi List characteristic.
+- **Not every service is a device.** A new service gets an accessory and an example unless it is listed in
+  `NON_IDIOMATIC_SERVICES` in `codegen/src/main.rs`. A new category may also need a mapping in `category_helper`.
+- **Edit templates, not generated files.** A hand edit to a generated file is lost on the next run.
+- **Template line breaks matter.** Handlebars removes a line that holds only a block tag, newline included. Compare
+  the generated output after changing a template.
+
+## Upstream
+
+Checked on 2026-12-23: `ewilken/hap-rs` `main` ended at `acf45bd` (April 2023), which this fork already contains.
+Bring later changes in as conventional commits (cherry-pick and reword), since a merge of unconventional commits
+fails the check.

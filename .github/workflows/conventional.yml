@@ -47,6 +47,17 @@ jobs:
             echo "::error::branch '$BRANCH' must be <type>/<kebab-case> (types: ${types//|/, }) or release/vX.Y.Z"
             exit 1
           fi
+      # Plans and state live in docs/ and change with the code (see docs/README.md).
+      - name: Docs in step
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+          BODY: ${{ github.event.pull_request.body }}
+        run: |
+          if git diff --quiet "$BASE...$HEAD" -- docs/ && ! printf '%s\n' "$BODY" | grep -q '^Docs: no state change'; then
+            echo "::error::nothing under docs/ changed; update it, or add the line 'Docs: no state change' to the description"
+            exit 1
+          fi
       - name: Description
         env:
           BODY: ${{ github.event.pull_request.body }}
