@@ -26,7 +26,7 @@ pub mod accessory;
 /// Definitions of HomeKit characteristics.
 pub mod characteristic;
 /// Representation of paired controllers.
-pub mod pairing;
+mod pairing;
 /// The HomeKit Accessory Server implementation.
 pub mod server;
 /// Definitions of HomeKit services.
