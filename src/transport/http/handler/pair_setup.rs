@@ -11,10 +11,11 @@ use rand::{TryRngCore, rngs::OsRng};
 use sha2::{Sha512, digest::Digest};
 use signature::Signer;
 use srp::{
-    client::{SrpClient, srp_private_key},
+    client::SrpClient,
     groups::G_3072,
-    server::{SrpServer, UserRecord},
-    types::SrpGroup,
+    server::SrpServer,
+    types::{SrpAuthError, SrpGroup},
+    utils::compute_u,
 };
 use std::{ops::BitXor, str};
 use uuid::Uuid;
@@ -184,17 +185,11 @@ async fn handle_start(handler: &mut PairSetup, config: pointer::Config) -> Resul
 
     // TODO - respect pairing flags (specification p. 35 - 7.) for split pair setup
 
-    let private_key = srp_private_key::<Sha512>(b"Pair-Setup", &config.lock().await.pin.to_string().as_bytes(), &salt); // x = H(s | H(I | ":" | P))
-    let srp_client = SrpClient::<Sha512>::new(&private_key, &G_3072);
-    let verifier = srp_client.get_password_verifier(&private_key); // v = g^x
-
-    let user = UserRecord {
-        username: b"Pair-Setup",
-        salt: &salt,
-        verifier: &verifier,
-    };
-    let srp_server = SrpServer::<Sha512>::new(&user, b"foo", &b, &G_3072)?;
-    let b_pub = srp_server.get_b_pub();
+    let pin = config.lock().await.pin.to_string();
+    // v = g^x, where x = H(s | H(I | ":" | P))
+    let verifier = SrpClient::<Sha512>::new(&G_3072).compute_verifier(b"Pair-Setup", pin.as_bytes(), &salt);
+    // B = k*v + g^b
+    let b_pub = SrpServer::<Sha512>::new(&G_3072).compute_public_ephemeral(&b, &verifier);
 
     handler.session = Some(Session {
         salt,
@@ -219,18 +214,12 @@ async fn handle_verify(handler: &mut PairSetup, a_pub: &[u8], a_proof: &[u8]) ->
     match handler.session {
         None => Err(tlv::Error::Unknown),
         Some(ref mut session) => {
-            let user = UserRecord {
-                username: b"Pair-Setup",
-                salt: &session.salt,
-                verifier: &session.verifier,
-            };
-            let srp_server = SrpServer::<Sha512>::new(&user, a_pub, &session.b, &G_3072)?;
-            let shared_secret = srp_server.get_key();
-
-            session.shared_secret = Some(shared_secret.to_vec());
+            let shared_secret = compute_shared_secret::<Sha512>(&session.b, &session.verifier, a_pub, &G_3072)?;
 
             let b_proof =
                 verify_client_proof::<Sha512>(&session.b_pub, a_pub, a_proof, &session.salt, &shared_secret, &G_3072)?;
+
+            session.shared_secret = Some(shared_secret);
 
             info!("pair setup M4: sending SRP verify response");
 
@@ -374,6 +363,37 @@ async fn handle_exchange(
     }
 }
 
+/// Computes the SRP session key K = H(S), where S = (A * v^u)^b % N and u = H(A | B).
+///
+/// `srp` 0.6 returns the raw premaster secret S from `SrpServer::process_reply` and checks a
+/// simplified client proof M1 = H(A | B | S), neither of which matches HAP. HAP needs K = H(S)
+/// and the RFC 5054 proof, so the key is derived here and the proof is checked by
+/// `verify_client_proof`. The result matches `srp` 0.5's `SrpServer::get_key`.
+fn compute_shared_secret<D: Digest>(
+    b: &[u8],
+    verifier: &[u8],
+    a_pub: &[u8],
+    group: &SrpGroup,
+) -> Result<Vec<u8>, SrpAuthError> {
+    let a_pub = BigUint::from_bytes_be(a_pub);
+    // Safeguard against a malicious A
+    if &a_pub % &group.n == BigUint::default() {
+        return Err(SrpAuthError::IllegalParameter("a_pub".to_owned()));
+    }
+
+    let server = SrpServer::<D>::new(group);
+    let b_pub = server.compute_public_ephemeral(b, verifier);
+    let u = compute_u::<D>(&a_pub.to_bytes_be(), &b_pub);
+    let premaster_secret = server.compute_premaster_secret(
+        &a_pub,
+        &BigUint::from_bytes_be(verifier),
+        &u,
+        &BigUint::from_bytes_be(b),
+    );
+
+    Ok(D::digest(premaster_secret.to_bytes_be()).to_vec())
+}
+
 fn verify_client_proof<D: Digest>(
     b_pub: &[u8],
     a_pub: &[u8],
@@ -405,13 +425,13 @@ fn verify_client_proof<D: Digest>(
     d.update(b_pub);
     d.update(key);
 
-    if a_proof == d.finalize().as_slice() {
+    if a_proof == &d.finalize()[..] {
         // H(A, M, K)
         let mut d = D::new();
         d.update(a_pub);
         d.update(a_proof);
         d.update(key);
-        Ok(d.finalize().as_slice().to_vec())
+        Ok(d.finalize().to_vec())
     } else {
         Err(tlv::Error::Authentication)
     }
@@ -480,5 +500,33 @@ mod tests {
             119, 234, 168, 107, 137, 48, 172, 180, 244, 184, 142, 170, 120, 188, 106, 94, 135, 122, 4, 211, 21, 190,
             26, 121, 180, 13, 192, 173, 246, 172, 223, 161, 192, 52, 251, 187, 66, 52, 170, 18, 85
         ]);
+    }
+
+    /// The expected key was computed by `srp` 0.5's `SrpServer::get_key`, which pair setup used before
+    /// the move to `srp` 0.6, for the same fixed salt, PIN and ephemeral secrets.
+    #[test]
+    fn test_compute_shared_secret_matches_srp_0_5() {
+        let salt: [u8; 16] = core::array::from_fn(|i| i as u8 + 1);
+        let b: [u8; 64] = core::array::from_fn(|i| (i as u8).wrapping_mul(7).wrapping_add(3));
+        let a: [u8; 64] = core::array::from_fn(|i| (i as u8).wrapping_mul(11).wrapping_add(5));
+
+        let verifier = SrpClient::<Sha512>::new(&G_3072).compute_verifier(b"Pair-Setup", b"111-22-333", &salt);
+        let a_pub = SrpClient::<Sha512>::new(&G_3072).compute_public_ephemeral(&a);
+
+        let shared_secret = compute_shared_secret::<Sha512>(&b, &verifier, &a_pub, &G_3072).unwrap();
+
+        assert_eq!(shared_secret, vec![
+            110, 251, 114, 52, 239, 245, 168, 186, 190, 207, 147, 7, 154, 217, 30, 29, 201, 235, 41, 112, 86, 71, 124,
+            249, 188, 26, 100, 118, 26, 98, 199, 193, 133, 84, 66, 140, 24, 184, 218, 45, 131, 44, 154, 166, 161, 213,
+            183, 66, 144, 69, 147, 90, 3, 57, 238, 67, 57, 207, 167, 116, 11, 193, 62, 250
+        ]);
+    }
+
+    #[test]
+    fn test_compute_shared_secret_rejects_zero_a_pub() {
+        let verifier = SrpClient::<Sha512>::new(&G_3072).compute_verifier(b"Pair-Setup", b"111-22-333", &[1; 16]);
+
+        assert!(compute_shared_secret::<Sha512>(&[3; 64], &verifier, &[0], &G_3072).is_err());
+        assert!(compute_shared_secret::<Sha512>(&[3; 64], &verifier, &G_3072.n.to_bytes_be(), &G_3072).is_err());
     }
 }
