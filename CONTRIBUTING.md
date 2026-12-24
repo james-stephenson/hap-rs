@@ -33,11 +33,10 @@ use `release/vX.Y.Z`.
 The title is a Conventional Commits header for the whole change. Pull requests are squash-merged, so the title
 becomes the commit on `main` and the description its body. Fill in every section of the pull request template.
 
-Before opening one:
+CI runs the same two commands on Linux. Before opening one:
 
 ```sh
 cargo +nightly fmt --all -- --check   # rustfmt.toml uses unstable options
-cargo build --workspace --all-targets
 cargo test --workspace
 ```
 

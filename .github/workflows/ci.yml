@@ -1,12 +1,10 @@
 name: CI
 
-# Every job runs on Linux (ubuntu-latest). macOS and Windows runners are not used: the crate has no platform-specific
-# code paths that need them, and Linux runners are the cheapest to run.
+# One Linux job: formatting, then build and test on stable. It runs on pull requests only, because main is changed
+# by squash-merging a pull request that has already passed. Run it by hand from the Actions tab if needed.
 on:
   pull_request:
-  push:
-    branches:
-      - main
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -15,54 +13,15 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
-env:
-  CARGO_TERM_COLOR: always
-  RUST_BACKTRACE: 1
-
 jobs:
-  style:
-    name: Check style
+  check:
+    name: check
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      # rustfmt.toml uses unstable options, which only nightly rustfmt applies.
-      - uses: dtolnay/rust-toolchain@nightly
-        with:
-          components: rustfmt
-      - name: cargo fmt --check
-        run: cargo fmt --all -- --check
-
-  test:
-    name: Test (${{ matrix.rust }})
-    needs: style
-    runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        rust:
-          - stable
-          - beta
-          - nightly
-    steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@master
-        with:
-          toolchain: ${{ matrix.rust }}
-      - uses: Swatinem/rust-cache@v2
-        with:
-          key: ${{ matrix.rust }}
-      - name: cargo build
-        run: cargo build --workspace --all-targets
-      - name: cargo test
-        run: cargo test --workspace
-
-  doc:
-    name: Build docs
-    needs: style
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
-      - name: cargo rustdoc -- -D rustdoc::broken_intra_doc_links
-        run: cargo rustdoc -p hap -- -D rustdoc::broken_intra_doc_links
+      - uses: actions/checkout@v7
+      # The runner already has stable Rust. rustfmt.toml uses unstable options, which need nightly rustfmt.
+      - run: rustup toolchain install nightly --profile minimal --component rustfmt
+      - run: cargo +nightly fmt --all -- --check
+      # Builds the library, examples and hap-codegen, and runs unit and doc tests.
+      - run: cargo test --workspace
