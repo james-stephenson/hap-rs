@@ -10,7 +10,12 @@ choice changes.
 - **The owner decides when to merge.** A passing check is not approval.
 - **Conventional Commits, squash merges only.** The pull request title and description become the commit on `main`.
   Merged branches are deleted. History from before the convention stays as it is.
-- **`main` has no branch protection** (roadmap H4), so nothing on GitHub blocks a merge with a failing check.
+- **`main` is protected** (decided 2026-12-24, #20), for administrators too. A change needs a pull request whose `check`
+  and `conventional` jobs passed on a branch that is up to date with `main`. History is linear, and force pushes and
+  deletion are refused. No approving review is required, since there is one maintainer. Up to date is required because
+  CI does not run on `main`. Renaming either job means updating the protection settings with it.
+- **Releases are immutable** (decided 2026-12-24). Once published, a release's assets and tag cannot be changed, and
+  the tag name cannot be used again. Create a release as a draft, attach everything, then publish.
 
 ## Toolchain and CI
 
