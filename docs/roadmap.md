@@ -14,9 +14,8 @@ Apple's current definitions, current stable Rust, and a small CI that can be tru
 now answer only verified sessions. Other defects remain (phase 3), so keep the server on a trusted network. It has not
 been paired with a real Apple device since pair setup moved to srp 0.6.
 
-**Next action:** [#22](https://github.com/james-stephenson/hap-rs/issues/22), encrypted sessions stall on split frames
-and cut off long responses.
-The order of all work is in the pinned [status issue](https://github.com/james-stephenson/hap-rs/issues/37).
+**Next action:** the item marked in progress in the pinned [status issue](https://github.com/james-stephenson/hap-rs/issues/37),
+which holds the order of all work.
 Read an issue and make it ready, as [issues.md](issues.md) says, before starting it.
 
 ## Phases
