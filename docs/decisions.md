@@ -24,8 +24,11 @@ the issue number ([issues.md](issues.md), section 9).
   generated modules are excluded with `#[rustfmt::skip]` where they are declared (the `ignore` option is
   nightly-only).
 - **CI is small on purpose.** One Linux job (format check and `cargo test --workspace`) plus the `conventional`
-  check, on pull requests only. No macOS or Windows runners, no run on `main`, no dependency cache, and
-  `actions/checkout` as the only action. A direct push to `main` is therefore unchecked.
+  check. No macOS or Windows runners. A direct push to `main` is refused.
+- **Dependencies are cached, and Rust steps are skipped when no code changed** (changed 2026-12-24; before, there was no
+  cache and every pull request ran everything). A pull request can read only the cache of `main`, so `main` is built when
+  a manifest changes and once a week, and not after every merge. The job still runs and succeeds when it skips, because
+  a required check that never starts would block the pull request. The cache action is pinned to a commit.
 
 ## Dependencies
 
