@@ -41,11 +41,13 @@ impl AccessoryDatabase {
 
     /// Takes a pointer to an accessory and removes the accessory from the `AccessoryDatabase`.
     pub async fn remove_accessory(&mut self, accessory: &pointer::Accessory) -> Result<()> {
-        let accessory = accessory.lock().await;
+        // Read the ID and release the lock at once: the accessory being removed is in the list searched below, and the
+        // mutex is not re-entrant.
+        let id = accessory.lock().await.get_id();
         let mut remove = None;
 
         for (i, a) in self.accessories.iter_mut().enumerate() {
-            if a.lock().await.get_id() == accessory.get_id() {
+            if a.lock().await.get_id() == id {
                 a.lock().await.set_event_emitter_on_characteristics(None);
 
                 remove = Some(i);
