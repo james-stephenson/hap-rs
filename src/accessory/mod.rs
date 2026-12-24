@@ -165,6 +165,10 @@ impl AccessoryInformation {
             i.configured_name = None;
         }
 
+        // The generated service has this characteristic at the ID firmware revision gets below, and there is no field to
+        // set it.
+        i.matter_firmware_revision_number = None;
+
         if let Some(v) = self.firmware_revision {
             let mut c = FirmwareRevisionCharacteristic::new(id + 9, accessory_id);
             executor::block_on(c.set_value(v.into()))?;
@@ -173,6 +177,7 @@ impl AccessoryInformation {
             i.firmware_revision = None;
         }
 
+        let has_hardware_finish = self.hardware_finish.is_some();
         if let Some(v) = self.hardware_finish {
             let mut c = HardwareFinishCharacteristic::new(id + 12, accessory_id);
             executor::block_on(c.set_value(v.into()))?;
@@ -190,7 +195,10 @@ impl AccessoryInformation {
         }
 
         if let Some(v) = self.product_data {
-            let mut c = ProductDataCharacteristic::new(id + 12, accessory_id);
+            // Hardware finish takes `id + 12` when it is set. Product data keeps that ID otherwise, so that accessories
+            // already paired see no change.
+            let product_data_id = if has_hardware_finish { id + 13 } else { id + 12 };
+            let mut c = ProductDataCharacteristic::new(product_data_id, accessory_id);
             executor::block_on(c.set_value(v.into()))?;
             i.product_data = Some(c);
         } else {
@@ -225,5 +233,56 @@ impl Default for AccessoryInformation {
             product_data: None,
             software_revision: None,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::HashSet;
+
+    use super::*;
+
+    #[test]
+    fn accessory_information_has_unique_instance_ids() {
+        let information = AccessoryInformation {
+            accessory_flags: Some(1),
+            application_matching_identifier: Some(vec![1]),
+            configured_name: Some("Lamp".into()),
+            firmware_revision: Some("1.0.0".into()),
+            hardware_finish: Some(vec![1]),
+            hardware_revision: Some("1.0.0".into()),
+            product_data: Some(vec![1]),
+            software_revision: Some("1.0.0".into()),
+            ..Default::default()
+        };
+        let service = information.to_service(1, 1).unwrap();
+        let mut seen = HashSet::from([service.get_id()]);
+        let duplicates: Vec<_> = service
+            .get_characteristics()
+            .iter()
+            .filter(|c| !seen.insert(c.get_id()))
+            .map(|c| (c.get_id(), c.get_type()))
+            .collect();
+        assert!(duplicates.is_empty(), "duplicate instance IDs: {duplicates:?}");
+    }
+
+    /// IDs that never collided stay as they were, so paired accessories see no change.
+    #[test]
+    fn instance_ids_that_did_not_collide_are_unchanged() {
+        let information = AccessoryInformation {
+            firmware_revision: Some("1.0.0".into()),
+            product_data: Some(vec![1]),
+            ..Default::default()
+        };
+        let service = information.to_service(1, 1).unwrap();
+        let id_of = |hap_type| {
+            service
+                .get_characteristics()
+                .iter()
+                .find(|c| c.get_type() == hap_type)
+                .map(|c| c.get_id())
+        };
+        assert_eq!(id_of(HapType::FirmwareRevision), Some(10));
+        assert_eq!(id_of(HapType::ProductData), Some(13));
     }
 }
