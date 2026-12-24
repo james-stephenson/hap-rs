@@ -263,10 +263,10 @@ async fn main() -> Result<()> {
         }
         .to_service(1, 1)?,
         foo: foo_service,
-        // Instance IDs must be unique within an accessory. The Foo service uses 7 to 9, and the accessory information
-        // service already has a characteristic at 10 (#25), so the sensors start at 11. A sensor service takes 7.
-        temperature_sensor: TemperatureSensorService::new(11, 1),
-        humidity_sensor: HumiditySensorService::new(18, 1),
+        // Instance IDs must be unique within an accessory. The Foo service uses 7 to 9; the sensors start at 15, above
+        // anything the accessory information service can use. A sensor service takes 7.
+        temperature_sensor: TemperatureSensorService::new(15, 1),
+        humidity_sensor: HumiditySensorService::new(22, 1),
     };
 
     foo_accessory.foo.foo_number.on_read(Some(|| {
