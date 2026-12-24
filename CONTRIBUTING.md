@@ -46,6 +46,11 @@ cargo test --workspace
 `cargo run -p hap-codegen`. Change the templates in `codegen/src/main.rs` rather than
 the generated files.
 
+## Roadmap
+
+The plan of record is [`docs/roadmap.md`](docs/roadmap.md). A pull request that changes the status of an item on it
+updates it in the same change.
+
 ## Syncing from upstream
 
 The check covers every commit a pull request adds, so merging upstream commits that are not conventional fails it.

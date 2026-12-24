@@ -15,6 +15,7 @@ exclude = [
     ".gitignore",
     "CONTRIBUTING.md",
     "commitlint.config.mjs",
+    "docs",
     "examples",
     "LICENSE-APACHE",
     "LICENSE-MIT",
