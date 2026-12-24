@@ -9,6 +9,7 @@ on:
 
 permissions:
   contents: read
+  issues: read
 
 concurrency:
   group: conventional-${{ github.ref }}
@@ -62,3 +63,16 @@ jobs:
         env:
           BODY: ${{ github.event.pull_request.body }}
         run: python3 .github/check_pr_body.py
+      # The issue is read live, so correct it and run the job again. The script and the standard come from the base
+      # branch, so a pull request cannot loosen its own check; its own copy is used only until the base has this one.
+      - name: Issue
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          BODY: ${{ github.event.pull_request.body }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          src="origin/$BASE_REF"
+          git show "$src:.github/check_issues.py" | grep -q -- '--pull-request' || src=HEAD
+          dir="$(mktemp -d)"
+          git archive "$src" .github/check_issues.py docs/issues.md | tar -x -C "$dir"
+          python3 "$dir/.github/check_issues.py" --pull-request
