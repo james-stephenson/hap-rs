@@ -1,3 +1,7 @@
+//! Your own characteristic and service, on an accessory that also combines several sensors.
+//!
+//! Run `cargo run --example custom_characteristics_services_accessories` and add it with the code 111-22-333.
+
 use serde::{
     Serialize,
     ser::{SerializeStruct, Serializer},
@@ -10,7 +14,10 @@ use hap::{
     accessory::{AccessoryCategory, AccessoryInformation, HapAccessory},
     characteristic::{Characteristic, Format, HapCharacteristic, Perm},
     server::{IpServer, Server},
-    service::{HapService, accessory_information::AccessoryInformationService},
+    service::{
+        HapService, accessory_information::AccessoryInformationService, humidity_sensor::HumiditySensorService,
+        temperature_sensor::TemperatureSensorService,
+    },
     storage::{FileStorage, Storage},
 };
 
@@ -129,6 +136,10 @@ pub struct FooAccessory {
     pub accessory_information: AccessoryInformationService,
     /// Foo service.
     pub foo: FooService,
+    /// Temperature Sensor service.
+    pub temperature_sensor: TemperatureSensorService,
+    /// Humidity Sensor service.
+    pub humidity_sensor: HumiditySensorService,
 }
 
 impl HapAccessory for FooAccessory {
@@ -159,11 +170,21 @@ impl HapAccessory for FooAccessory {
     }
 
     fn get_services(&self) -> Vec<&dyn HapService> {
-        vec![&self.accessory_information, &self.foo]
+        vec![
+            &self.accessory_information,
+            &self.foo,
+            &self.temperature_sensor,
+            &self.humidity_sensor,
+        ]
     }
 
     fn get_mut_services(&mut self) -> Vec<&mut dyn HapService> {
-        vec![&mut self.accessory_information, &mut self.foo]
+        vec![
+            &mut self.accessory_information,
+            &mut self.foo,
+            &mut self.temperature_sensor,
+            &mut self.humidity_sensor,
+        ]
     }
 }
 
@@ -242,6 +263,10 @@ async fn main() -> Result<()> {
         }
         .to_service(1, 1)?,
         foo: foo_service,
+        // Instance IDs must be unique within an accessory. The Foo service uses 7 to 9, and the accessory information
+        // service already has a characteristic at 10 (#25), so the sensors start at 11. A sensor service takes 7.
+        temperature_sensor: TemperatureSensorService::new(11, 1),
+        humidity_sensor: HumiditySensorService::new(18, 1),
     };
 
     foo_accessory.foo.foo_number.on_read(Some(|| {

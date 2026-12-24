@@ -176,7 +176,7 @@ async {
 }
 ```
 
-A full working example can be found [here](https://github.com/ewilken/hap-rs/blob/master/examples/setting_values_after_server_start.rs).
+A full working example is in [`examples/callbacks.rs`](examples/callbacks.rs). The other programs in [`examples/`](examples) show a bridge, custom types and storage.
 
 ### (Re-)Determining the IP to bind on
 
