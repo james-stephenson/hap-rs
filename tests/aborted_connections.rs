@@ -39,7 +39,11 @@ fn the_server_survives_reset_connections() {
             .build()
             .unwrap(),
     ));
-    let port = TcpListener::bind("[::1]:0").unwrap().local_addr().unwrap().port();
+    let port = TcpListener::bind("[::1]:0")
+        .unwrap()
+        .local_addr()
+        .unwrap()
+        .port();
     runtime.block_on(async {
         let dir = std::env::temp_dir().join(format!("hap-aborted-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();

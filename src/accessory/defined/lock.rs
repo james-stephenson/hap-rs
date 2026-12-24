@@ -4,8 +4,8 @@ use crate::{
     HapType, Result,
     accessory::{AccessoryInformation, HapAccessory},
     service::{
-        HapService, accessory_information::AccessoryInformationService, lock_management::LockManagementService,
-        lock_mechanism::LockMechanismService,
+        HapService, accessory_information::AccessoryInformationService,
+        lock_management::LockManagementService, lock_mechanism::LockMechanismService,
     },
 };
 
@@ -32,7 +32,8 @@ impl LockAccessory {
         let mut lock_mechanism = LockMechanismService::new(lock_mechanism_id, id);
         lock_mechanism.set_primary(true);
 
-        let lock_management_id = 3 + lock_mechanism_id + lock_mechanism.get_characteristics().len() as u64;
+        let lock_management_id =
+            3 + lock_mechanism_id + lock_mechanism.get_characteristics().len() as u64;
         let mut lock_management = LockManagementService::new(lock_management_id, id);
         lock_management.set_primary(true);
 
@@ -76,7 +77,11 @@ impl HapAccessory for LockAccessory {
     }
 
     fn get_services(&self) -> Vec<&dyn HapService> {
-        vec![&self.accessory_information, &self.lock_mechanism, &self.lock_management]
+        vec![
+            &self.accessory_information,
+            &self.lock_mechanism,
+            &self.lock_management,
+        ]
     }
 
     fn get_mut_services(&mut self) -> Vec<&mut dyn HapService> {

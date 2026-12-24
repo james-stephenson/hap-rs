@@ -79,7 +79,11 @@ impl HapAccessory for TelevisionAccessory {
     }
 
     fn get_mut_services(&mut self) -> Vec<&mut dyn HapService> {
-        vec![&mut self.accessory_information, &mut self.television, &mut self.speaker]
+        vec![
+            &mut self.accessory_information,
+            &mut self.television,
+            &mut self.speaker,
+        ]
     }
 }
 

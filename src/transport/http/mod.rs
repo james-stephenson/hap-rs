@@ -132,7 +132,11 @@ pub fn event_response(event_objects: Vec<EventObject>) -> Result<Vec<u8>> {
     Ok(response.as_bytes().to_vec())
 }
 
-fn response(body: Vec<u8>, status: StatusCode, content_type: ContentType) -> Result<Response<Body>> {
+fn response(
+    body: Vec<u8>,
+    status: StatusCode,
+    content_type: ContentType,
+) -> Result<Response<Body>> {
     Response::builder()
         .status(status)
         .header(CONTENT_TYPE, content_type.to_string())
@@ -153,7 +157,9 @@ mod tests {
             value: serde_json::json!(1),
         };
         let response = String::from_utf8(event_response(vec![event]).unwrap()).unwrap();
-        let (head, body) = response.split_once("\r\n\r\n").expect("no CRLF after the headers");
+        let (head, body) = response
+            .split_once("\r\n\r\n")
+            .expect("no CRLF after the headers");
         let expected = format!(
             "EVENT/1.0 200 OK\r\nContent-Type: application/hap+json\r\nContent-Length: {}",
             body.len()

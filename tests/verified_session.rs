@@ -56,11 +56,17 @@ fn start_server(name: &str, paired: bool) -> TestServer {
         std::fs::create_dir_all(&dir).unwrap();
         let mut storage = FileStorage::new(&dir).await.unwrap();
         if paired {
-            let public_key = SigningKey::from_bytes(&CONTROLLER_KEY).verifying_key().to_bytes();
+            let public_key = SigningKey::from_bytes(&CONTROLLER_KEY)
+                .verifying_key()
+                .to_bytes();
             let pairing = Pairing::new(PAIRING_ID.parse().unwrap(), Permissions::Admin, public_key);
             storage.save_pairing(&pairing).await.unwrap();
         }
-        let port = TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
+        let port = TcpListener::bind("127.0.0.1:0")
+            .unwrap()
+            .local_addr()
+            .unwrap()
+            .port();
         let config = Config {
             host: "127.0.0.1".parse().unwrap(),
             port,
@@ -74,17 +80,23 @@ fn start_server(name: &str, paired: bool) -> TestServer {
         let mut bulb = LightbulbAccessory::new(1, AccessoryInformation::default()).unwrap();
         let writes = Arc::new(AtomicUsize::new(0));
         let counter = writes.clone();
-        bulb.lightbulb.power_state.on_update(Some(move |_: &bool, _: &bool| {
-            counter.fetch_add(1, Ordering::SeqCst);
-            Ok(())
-        }));
+        bulb.lightbulb
+            .power_state
+            .on_update(Some(move |_: &bool, _: &bool| {
+                counter.fetch_add(1, Ordering::SeqCst);
+                Ok(())
+            }));
         let power = serde_json::to_value(&bulb.lightbulb.power_state).unwrap()["iid"]
             .as_u64()
             .unwrap();
         server.add_accessory(bulb).await.unwrap();
         tokio::spawn(async move { server.run_handle().await.unwrap() });
         tokio::time::sleep(Duration::from_millis(500)).await;
-        TestServer { port, writes, power }
+        TestServer {
+            port,
+            writes,
+            power,
+        }
     })
 }
 
@@ -118,7 +130,9 @@ fn tlv_value(mut body: &[u8], wanted: u8) -> Option<Vec<u8>> {
     while body.len() >= 2 {
         let len = body[1] as usize;
         if body[0] == wanted {
-            value.get_or_insert_with(Vec::new).extend_from_slice(&body[2..2 + len]);
+            value
+                .get_or_insert_with(Vec::new)
+                .extend_from_slice(&body[2..2 + len]);
         }
         body = &body[2 + len..];
     }
@@ -142,7 +156,9 @@ struct Conn {
 impl Conn {
     fn open(server: &TestServer) -> Conn {
         let stream = TcpStream::connect(("127.0.0.1", server.port)).unwrap();
-        stream.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
+        stream
+            .set_read_timeout(Some(Duration::from_secs(5)))
+            .unwrap();
         Conn {
             stream,
             session: None,
@@ -155,13 +171,22 @@ impl Conn {
         let secret = [7; 32];
         let public = x25519(secret, X25519_BASEPOINT_BYTES);
         let (_, m2) = conn.request("POST", "/pair-verify", &tlv(&[(6, &[1]), (3, &public)]));
-        let accessory: [u8; 32] = tlv_value(&m2, 3).expect("M2 has a public key").try_into().unwrap();
+        let accessory: [u8; 32] = tlv_value(&m2, 3)
+            .expect("M2 has a public key")
+            .try_into()
+            .unwrap();
         let shared = x25519(secret, accessory);
 
         let message = [&public[..], PAIRING_ID.as_bytes(), &accessory[..]].concat();
-        let signature = SigningKey::from_bytes(&CONTROLLER_KEY).sign(&message).to_bytes();
+        let signature = SigningKey::from_bytes(&CONTROLLER_KEY)
+            .sign(&message)
+            .to_bytes();
         let inner = tlv(&[(1, PAIRING_ID.as_bytes()), (10, &signature)]);
-        let key = hkdf(b"Pair-Verify-Encrypt-Salt", &shared, b"Pair-Verify-Encrypt-Info");
+        let key = hkdf(
+            b"Pair-Verify-Encrypt-Salt",
+            &shared,
+            b"Pair-Verify-Encrypt-Info",
+        );
         let sealed = ChaCha20Poly1305::new(&key.into())
             .encrypt(&nonce(b"PV-Msg03"), inner.as_slice())
             .unwrap();
@@ -213,7 +238,7 @@ impl Conn {
                 Ok(n) => {
                     self.buffer.extend_from_slice(&chunk[..n]);
                     true
-                },
+                }
             };
         };
         let mut length = [0; 2];
@@ -268,7 +293,11 @@ fn write_body(server: &TestServer, field: &str, value: bool) -> Vec<u8> {
 }
 
 fn power_state(conn: &mut Conn, server: &TestServer) -> Value {
-    let (status, body) = conn.request("GET", &format!("/characteristics?id=1.{}", server.power), b"");
+    let (status, body) = conn.request(
+        "GET",
+        &format!("/characteristics?id=1.{}", server.power),
+        b"",
+    );
     assert_eq!(status, 200);
     serde_json::from_slice::<Value>(&body).unwrap()["characteristics"][0]["value"].clone()
 }
@@ -299,7 +328,10 @@ fn unverified_requests_are_refused_and_change_nothing() {
         0,
         "a refused write ran the callback"
     );
-    assert_eq!(power_state(&mut Conn::verified(&server), &server), json!(false));
+    assert_eq!(
+        power_state(&mut Conn::verified(&server), &server),
+        json!(false)
+    );
 }
 
 #[test]
@@ -308,13 +340,19 @@ fn a_verified_controller_can_list_read_write_and_receive_events() {
     let mut watcher = Conn::verified(&server);
     let (status, body) = watcher.request("GET", "/accessories", b"");
     assert_eq!(status, 200);
-    assert!(serde_json::from_slice::<Value>(&body).unwrap()["accessories"][0]["services"].is_array());
+    assert!(
+        serde_json::from_slice::<Value>(&body).unwrap()["accessories"][0]["services"].is_array()
+    );
     assert_eq!(power_state(&mut watcher, &server), json!(false));
     let (status, _) = watcher.request("PUT", "/characteristics", &write_body(&server, "ev", true));
     assert_eq!(status, 204);
 
     let mut writer = Conn::verified(&server);
-    let (status, _) = writer.request("PUT", "/characteristics", &write_body(&server, "value", true));
+    let (status, _) = writer.request(
+        "PUT",
+        "/characteristics",
+        &write_body(&server, "value", true),
+    );
     assert_eq!(status, 204);
     assert_eq!(server.writes.load(Ordering::SeqCst), 1);
     assert_eq!(power_state(&mut writer, &server), json!(true));
@@ -330,19 +368,33 @@ fn a_refused_connection_receives_no_events() {
     let (status, _) = stranger.request("PUT", "/characteristics", &write_body(&server, "ev", true));
     assert_eq!(status, 470);
 
-    let (status, _) = Conn::verified(&server).request("PUT", "/characteristics", &write_body(&server, "value", true));
+    let (status, _) = Conn::verified(&server).request(
+        "PUT",
+        "/characteristics",
+        &write_body(&server, "value", true),
+    );
     assert_eq!(status, 204);
 
-    stranger.stream.set_read_timeout(Some(Duration::from_secs(1))).unwrap();
-    assert!(!stranger.receive(), "an unverified connection received an event");
+    stranger
+        .stream
+        .set_read_timeout(Some(Duration::from_secs(1)))
+        .unwrap();
+    assert!(
+        !stranger.receive(),
+        "an unverified connection received an event"
+    );
 }
 
 #[test]
 fn pair_setup_and_identify_answer_as_before() {
     let unpaired = start_server("unpaired", false);
-    let (status, body) = Conn::open(&unpaired).request("POST", "/pair-setup", &tlv(&[(6, &[1]), (0, &[0])]));
+    let (status, body) =
+        Conn::open(&unpaired).request("POST", "/pair-setup", &tlv(&[(6, &[1]), (0, &[0])]));
     assert_eq!((status, tlv_value(&body, 7)), (200, None));
-    assert_eq!(Conn::open(&unpaired).request("POST", "/identify", b"").0, 204);
+    assert_eq!(
+        Conn::open(&unpaired).request("POST", "/identify", b"").0,
+        204
+    );
 
     let paired = start_server("paired", true);
     assert_eq!(Conn::open(&paired).request("POST", "/identify", b"").0, 400);

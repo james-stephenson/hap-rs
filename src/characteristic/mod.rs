@@ -547,7 +547,9 @@ impl Default for Format {
 
 /// [`HapCharacteristic`](HapCharacteristic) is implemented by every HAP characteristic.
 #[async_trait]
-pub trait HapCharacteristic: HapCharacteristicSetup + erased_serde::Serialize + Send + Sync {
+pub trait HapCharacteristic:
+    HapCharacteristicSetup + erased_serde::Serialize + Send + Sync
+{
     /// Returns the ID of the characteristic.
     fn get_id(&self) -> u64;
     /// Sets the ID of the characteristic.
@@ -607,7 +609,10 @@ pub trait HapCharacteristic: HapCharacteristicSetup + erased_serde::Serialize + 
     /// Returns the valid values range of the characteristic.
     fn get_valid_values_range(&self) -> Option<[serde_json::Value; 2]>;
     /// Sets the valid values range of the characteristic.
-    fn set_valid_values_range(&mut self, valid_values_range: Option<[serde_json::Value; 2]>) -> Result<()>;
+    fn set_valid_values_range(
+        &mut self,
+        valid_values_range: Option<[serde_json::Value; 2]>,
+    ) -> Result<()>;
     /// Returns the TTL of the characteristic.
     fn get_ttl(&self) -> Option<u64>;
     /// Sets the TTL of the characteristic.
@@ -631,11 +636,17 @@ pub trait HapCharacteristicSetup {
 /// controller attempts to read its value. Returning a `Some(T)` from this function changes the value of the
 /// characteristic before the controller reads it so the controller reads the new value.
 pub trait OnReadFn<T: Default + Clone + Serialize + Send + Sync>:
-    Fn() -> std::result::Result<Option<T>, Box<dyn std::error::Error + Send + Sync>> + 'static + Send + Sync
+    Fn() -> std::result::Result<Option<T>, Box<dyn std::error::Error + Send + Sync>>
+    + 'static
+    + Send
+    + Sync
 {
 }
 impl<F, T: Default + Clone + Serialize + Send + Sync> OnReadFn<T> for F where
-    F: Fn() -> std::result::Result<Option<T>, Box<dyn std::error::Error + Send + Sync>> + 'static + Send + Sync
+    F: Fn() -> std::result::Result<Option<T>, Box<dyn std::error::Error + Send + Sync>>
+        + 'static
+        + Send
+        + Sync
 {
 }
 
@@ -644,11 +655,17 @@ impl<F, T: Default + Clone + Serialize + Send + Sync> OnReadFn<T> for F where
 /// characteristic and the second argument is a reference to the value the controller attempts to change the
 /// characteristic's to.
 pub trait OnUpdateFn<T: Default + Clone + Serialize + Send + Sync>:
-    FnMut(&T, &T) -> std::result::Result<(), Box<dyn std::error::Error + Send + Sync>> + 'static + Send + Sync
+    FnMut(&T, &T) -> std::result::Result<(), Box<dyn std::error::Error + Send + Sync>>
+    + 'static
+    + Send
+    + Sync
 {
 }
 impl<F, T: Default + Clone + Serialize + Send + Sync> OnUpdateFn<T> for F where
-    F: FnMut(&T, &T) -> std::result::Result<(), Box<dyn std::error::Error + Send + Sync>> + 'static + Send + Sync
+    F: FnMut(&T, &T) -> std::result::Result<(), Box<dyn std::error::Error + Send + Sync>>
+        + 'static
+        + Send
+        + Sync
 {
 }
 
@@ -657,14 +674,20 @@ impl<F, T: Default + Clone + Serialize + Send + Sync> OnUpdateFn<T> for F where
 /// a `Some(T)` from this function changes the value of the characteristic before the controller reads it so the
 /// controller reads the new value.
 pub trait OnReadFuture<T: Default + Clone + Serialize + Send + Sync>:
-    FnMut() -> BoxFuture<'static, std::result::Result<Option<T>, Box<dyn std::error::Error + Send + Sync>>>
+    FnMut() -> BoxFuture<
+        'static,
+        std::result::Result<Option<T>, Box<dyn std::error::Error + Send + Sync>>,
+    >
     + 'static
     + Send
     + Sync
 {
 }
 impl<F, T: Default + Clone + Serialize + Send + Sync> OnReadFuture<T> for F where
-    F: FnMut() -> BoxFuture<'static, std::result::Result<Option<T>, Box<dyn std::error::Error + Send + Sync>>>
+    F: FnMut() -> BoxFuture<
+            'static,
+            std::result::Result<Option<T>, Box<dyn std::error::Error + Send + Sync>>,
+        >
         + 'static
         + Send
         + Sync
@@ -676,14 +699,24 @@ impl<F, T: Default + Clone + Serialize + Send + Sync> OnReadFuture<T> for F wher
 /// value. The first argument is a reference to the current value of the characteristic and the second argument is a
 /// reference to the value the controller attempts to change the characteristic's to.
 pub trait OnUpdateFuture<T: Default + Clone + Serialize + Send + Sync>:
-    FnMut(T, T) -> BoxFuture<'static, std::result::Result<(), Box<dyn std::error::Error + Send + Sync>>>
+    FnMut(
+        T,
+        T,
+    )
+        -> BoxFuture<'static, std::result::Result<(), Box<dyn std::error::Error + Send + Sync>>>
     + 'static
     + Send
     + Sync
 {
 }
 impl<F, T: Default + Clone + Serialize + Send + Sync> OnUpdateFuture<T> for F where
-    F: FnMut(T, T) -> BoxFuture<'static, std::result::Result<(), Box<dyn std::error::Error + Send + Sync>>>
+    F: FnMut(
+            T,
+            T,
+        ) -> BoxFuture<
+            'static,
+            std::result::Result<(), Box<dyn std::error::Error + Send + Sync>>,
+        >
         + 'static
         + Send
         + Sync
@@ -716,7 +749,8 @@ pub trait AsyncCharacteristicCallbacks<T: fmt::Debug + Default + Clone + Seriali
 }
 
 #[async_trait]
-impl<T: fmt::Debug + Default + Clone + Serialize + Send + Sync> HapCharacteristic for Characteristic<T>
+impl<T: fmt::Debug + Default + Clone + Serialize + Send + Sync> HapCharacteristic
+    for Characteristic<T>
 where
     for<'de> T: Deserialize<'de>,
 {
@@ -786,7 +820,8 @@ where
                 return Err(Error::InvalidValue(Characteristic::get_format(self)));
             }
         } else {
-            v = serde_json::from_value(value).map_err(|_| Error::InvalidValue(Characteristic::get_format(self)))?;
+            v = serde_json::from_value(value)
+                .map_err(|_| Error::InvalidValue(Characteristic::get_format(self)))?;
         }
         Characteristic::set_value(self, v).await
     }
@@ -807,9 +842,10 @@ where
         Characteristic::set_max_value(
             self,
             match max_value {
-                Some(v) => {
-                    Some(serde_json::from_value(v).map_err(|_| Error::InvalidValue(Characteristic::get_format(self)))?)
-                },
+                Some(v) => Some(
+                    serde_json::from_value(v)
+                        .map_err(|_| Error::InvalidValue(Characteristic::get_format(self)))?,
+                ),
                 None => None,
             },
         );
@@ -825,9 +861,10 @@ where
         Characteristic::set_min_value(
             self,
             match min_value {
-                Some(v) => {
-                    Some(serde_json::from_value(v).map_err(|_| Error::InvalidValue(Characteristic::get_format(self)))?)
-                },
+                Some(v) => Some(
+                    serde_json::from_value(v)
+                        .map_err(|_| Error::InvalidValue(Characteristic::get_format(self)))?,
+                ),
                 None => None,
             },
         );
@@ -843,9 +880,10 @@ where
         Characteristic::set_step_value(
             self,
             match step_value {
-                Some(v) => {
-                    Some(serde_json::from_value(v).map_err(|_| Error::InvalidValue(Characteristic::get_format(self)))?)
-                },
+                Some(v) => Some(
+                    serde_json::from_value(v)
+                        .map_err(|_| Error::InvalidValue(Characteristic::get_format(self)))?,
+                ),
                 None => None,
             },
         );
@@ -880,7 +918,8 @@ where
                 Some(v) => Some(
                     v.into_iter()
                         .map(|v| {
-                            serde_json::from_value(v).map_err(|_| Error::InvalidValue(Characteristic::get_format(self)))
+                            serde_json::from_value(v)
+                                .map_err(|_| Error::InvalidValue(Characteristic::get_format(self)))
                         })
                         .collect::<Result<Vec<T>>>()?,
                 ),
@@ -895,13 +934,18 @@ where
         Characteristic::get_valid_values_range(self).map(|v| [json!(v[0]), json!(v[1])])
     }
 
-    fn set_valid_values_range(&mut self, valid_values_range: Option<[serde_json::Value; 2]>) -> Result<()> {
+    fn set_valid_values_range(
+        &mut self,
+        valid_values_range: Option<[serde_json::Value; 2]>,
+    ) -> Result<()> {
         Characteristic::set_valid_values_range(
             self,
             match valid_values_range {
                 Some([start, end]) => Some(Result::<[T; 2]>::Ok([
-                    serde_json::from_value(start).map_err(|_| Error::InvalidValue(Characteristic::get_format(self)))?,
-                    serde_json::from_value(end).map_err(|_| Error::InvalidValue(Characteristic::get_format(self)))?,
+                    serde_json::from_value(start)
+                        .map_err(|_| Error::InvalidValue(Characteristic::get_format(self)))?,
+                    serde_json::from_value(end)
+                        .map_err(|_| Error::InvalidValue(Characteristic::get_format(self)))?,
                 ])?),
                 None => None,
             },
@@ -927,7 +971,8 @@ where
     }
 }
 
-impl<T: fmt::Debug + Default + Clone + Serialize + Send + Sync> HapCharacteristicSetup for Characteristic<T>
+impl<T: fmt::Debug + Default + Clone + Serialize + Send + Sync> HapCharacteristicSetup
+    for Characteristic<T>
 where
     for<'de> T: Deserialize<'de>,
 {
@@ -936,7 +981,8 @@ where
     }
 }
 
-impl<T: fmt::Debug + Default + Clone + Serialize + Send + Sync> CharacteristicCallbacks<T> for Characteristic<T>
+impl<T: fmt::Debug + Default + Clone + Serialize + Send + Sync> CharacteristicCallbacks<T>
+    for Characteristic<T>
 where
     for<'de> T: Deserialize<'de>,
 {
@@ -949,7 +995,8 @@ where
     }
 }
 
-impl<T: fmt::Debug + Default + Clone + Serialize + Send + Sync> AsyncCharacteristicCallbacks<T> for Characteristic<T>
+impl<T: fmt::Debug + Default + Clone + Serialize + Send + Sync> AsyncCharacteristicCallbacks<T>
+    for Characteristic<T>
 where
     for<'de> T: Deserialize<'de>,
 {

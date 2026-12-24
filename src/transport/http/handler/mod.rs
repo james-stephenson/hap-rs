@@ -32,7 +32,10 @@ pub trait TlvHandlerExt {
     type ParseResult: Send;
     type Result: Encodable;
 
-    fn parse(&self, body: Body) -> BoxFuture<'_, std::result::Result<Self::ParseResult, tlv::ErrorContainer>>;
+    fn parse(
+        &self,
+        body: Body,
+    ) -> BoxFuture<'_, std::result::Result<Self::ParseResult, tlv::ErrorContainer>>;
     fn handle(
         &mut self,
         step: Self::ParseResult,
@@ -67,7 +70,11 @@ impl<T: TlvHandlerExt + Send + Sync> HandlerExt for TlvHandler<T> {
         async move {
             let response = match self.0.parse(body).await {
                 Err(e) => e.encode(),
-                Ok(step) => match self.0.handle(step, controller_id, config, storage, event_emitter).await {
+                Ok(step) => match self
+                    .0
+                    .handle(step, controller_id, config, storage, event_emitter)
+                    .await
+                {
                     Err(e) => e.encode(),
                     Ok(res) => res.encode(),
                 },
