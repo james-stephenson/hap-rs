@@ -22,6 +22,7 @@ exclude = [
     "README.md",
     "rls.toml",
     "rustfmt.toml",
+    "scripts",
 ]
 
 [dependencies]
@@ -61,3 +62,8 @@ tokio = { version = "1.48", features = ["rt-multi-thread", "time", "macros"] }
 
 [workspace]
 members = ["codegen"]
+
+# No debug info in development and test builds: a cold test build links 45 examples, and takes about 30% less time
+# and disk space without it. CARGO_PROFILE_DEV_DEBUG=2 brings it back for one command.
+[profile.dev]
+debug = false

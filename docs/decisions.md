@@ -52,8 +52,10 @@ sha2 0.10, hkdf 0.12 and srp 0.6 belong together. Moving to the newest RustCrypt
 
 - **Follow Apple.** What Apple removes from its metadata is removed here, as a breaking change.
 - **Apple reuses IDs.** `22E` was the Tap Management service and is now the Preferred Wi-Fi List characteristic.
-- **Not every service is a device.** A new service gets an accessory and an example unless it is listed in
+- **Not every service is a device.** A new service gets an accessory unless it is listed in
   `NON_IDIOMATIC_SERVICES` in `codegen/src/main.rs`. A new category may also need a mapping in `category_helper`.
+- **Examples are written by hand and kept few** (#53). One per accessory type made up about three quarters of a
+  release build and showed nothing new; five now show what the crate can do, and the generator writes none.
 - **Edit templates, not generated files.** A hand edit to a generated file is lost on the next run.
 - **Template line breaks matter.** Handlebars removes a line that holds only a block tag, newline included. Compare
   the generated output after changing a template.
@@ -68,6 +70,17 @@ sha2 0.10, hkdf 0.12 and srp 0.6 belong together. Moving to the newest RustCrypt
 - **A failed accept never stops the server.** It is logged and retried. There is no pause when the failure concerns only
   that connection, since a pause lets a client that keeps resetting slow the server for everyone. Reproducing these
   failures needs IPv6 on macOS (`tests/aborted_connections.rs` uses `::1`).
+
+## Build speed
+
+- **No debug info in the dev and test profiles** (#48). `line-tables-only` saved almost nothing. Checking the examples
+  instead of linking them was slower in one job, because it compiles the library a second time.
+
+## Multi-architecture builds
+
+- **One `cargo zigbuild` call for all Linux targets, with the Mac build alongside** (#49), as in intellifire-homekit.
+  On a 10-core Mac this was barely faster than one target after another (350 s against 357 s, with 45 examples),
+  because a single target already keeps the machine busy. Fewer examples (#53) is what shortened the build.
 
 ## Upstream
 

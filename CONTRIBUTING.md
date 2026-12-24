@@ -40,9 +40,15 @@ cargo fmt --all -- --check
 cargo test --workspace
 ```
 
+Development and test builds carry no debug info, so backtraces have no line numbers. For a command that needs them,
+set `CARGO_PROFILE_DEV_DEBUG=2`.
+
+`scripts/build-release.sh` builds the library and examples for Raspberry Pi, x86-64 Linux and Apple silicon at
+once. It needs `zig` and `cargo-zigbuild`.
+
 ## Generated code
 
-`src/*/generated/`, `src/hap_type.rs`, `src/accessory/category.rs` and most of `examples/` come from
+`src/*/generated/`, `src/hap_type.rs` and `src/accessory/category.rs` come from
 `cargo run -p hap-codegen`. Change the templates in `codegen/src/main.rs` rather than
 the generated files.
 
