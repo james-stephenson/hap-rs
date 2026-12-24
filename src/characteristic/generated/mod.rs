@@ -68,12 +68,12 @@ pub mod color_temperature;
 pub mod configuration_state;
 /// Configured Name characteristic definition.
 pub mod configured_name;
+/// Connection Health Monitor characteristic definition.
+pub mod connection_health_monitor;
 /// Contact Sensor State characteristic definition.
 pub mod contact_sensor_state;
 /// Cooling Threshold Temperature characteristic definition.
 pub mod cooling_threshold_temperature;
-/// Crypto Hash characteristic definition.
-pub mod crypto_hash;
 /// Current Air Purifier State characteristic definition.
 pub mod current_air_purifier_state;
 /// Current Air Quality characteristic definition.
@@ -134,6 +134,8 @@ pub mod filter_life_level;
 pub mod filter_reset_change_indication;
 /// Firmware Revision characteristic definition.
 pub mod firmware_revision;
+/// Firmware Update Protocol List characteristic definition.
+pub mod firmware_update_protocol_list;
 /// Firmware Update Readiness characteristic definition.
 pub mod firmware_update_readiness;
 /// Firmware Update Status characteristic definition.
@@ -206,6 +208,8 @@ pub mod matter_firmware_revision_number;
 pub mod matter_firmware_update_status;
 /// Maximum Transmit Power characteristic definition.
 pub mod maximum_transmit_power;
+/// Media Access Control Level characteristic definition.
+pub mod media_access_control_level;
 /// Metrics Buffer Full State characteristic definition.
 pub mod metrics_buffer_full_state;
 /// Model characteristic definition.
@@ -268,6 +272,8 @@ pub mod position_state;
 pub mod power_mode_selection;
 /// Power State characteristic definition.
 pub mod power_state;
+/// Preferred Wi-Fi List characteristic definition.
+pub mod preferred_wi_fi_list;
 /// Product Data characteristic definition.
 pub mod product_data;
 /// Program Mode characteristic definition.
@@ -276,6 +282,8 @@ pub mod program_mode;
 pub mod programmable_switch_event;
 /// Programmable Switch Output State characteristic definition.
 pub mod programmable_switch_output_state;
+/// Proximity Control Enabled characteristic definition.
+pub mod proximity_control_enabled;
 /// Received Signal Strength Indication characteristic definition.
 pub mod received_signal_strength_indication;
 /// Receiver Sensitivity characteristic definition.
@@ -310,6 +318,8 @@ pub mod selected_audio_stream_configuration;
 pub mod selected_camera_recording_configuration;
 /// Selected Diagnostics Modes characteristic definition.
 pub mod selected_diagnostics_modes;
+/// Selected Session Keep-alive Configuration List characteristic definition.
+pub mod selected_session_keep_alive_configuration_list;
 /// Selected Sleep Configuration characteristic definition.
 pub mod selected_sleep_configuration;
 /// Selected Stream Configuration characteristic definition.
@@ -392,6 +402,8 @@ pub mod supported_metrics;
 pub mod supported_router_configuration;
 /// Supported RTP Configuration characteristic definition.
 pub mod supported_rtp_configuration;
+/// Supported Session Keep-alive Configuration List characteristic definition.
+pub mod supported_session_keep_alive_configuration_list;
 /// Supported Sleep Configuration characteristic definition.
 pub mod supported_sleep_configuration;
 /// Supported Target Configuration characteristic definition.
@@ -404,8 +416,6 @@ pub mod supported_video_recording_configuration;
 pub mod supported_video_stream_configuration;
 /// Swing Mode characteristic definition.
 pub mod swing_mode;
-/// Tap Type characteristic definition.
-pub mod tap_type;
 /// Target Air Purifier State characteristic definition.
 pub mod target_air_purifier_state;
 /// Target Door State characteristic definition.
@@ -448,8 +458,6 @@ pub mod thread_node_capabilities;
 pub mod thread_openthread_version;
 /// Thread Status characteristic definition.
 pub mod thread_status;
-/// Token characteristic definition.
-pub mod token;
 /// Transmit Power characteristic definition.
 pub mod transmit_power;
 /// Valve Type characteristic definition.

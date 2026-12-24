@@ -25,19 +25,19 @@ use crate::{
 };
 
 // TODO - re-check MaximumDataLength
-/// Tap Type characteristic.
+/// Firmware Update Protocol List characteristic.
 #[derive(Debug, Default, Serialize)]
-pub struct TapTypeCharacteristic(Characteristic<u16>);
+pub struct FirmwareUpdateProtocolListCharacteristic(Characteristic<Vec<u8>>);
 
-impl TapTypeCharacteristic {
-    /// Creates a new Tap Type characteristic.
+impl FirmwareUpdateProtocolListCharacteristic {
+    /// Creates a new Firmware Update Protocol List characteristic.
     pub fn new(id: u64, accessory_id: u64) -> Self {
         #[allow(unused_mut)]
-        let mut c = Self(Characteristic::<u16> {
+        let mut c = Self(Characteristic::<Vec<u8>> {
             id,
             accessory_id,
-            hap_type: HapType::TapType,
-            format: Format::UInt16,
+            hap_type: HapType::FirmwareUpdateProtocolList,
+            format: Format::Tlv8,
             perms: vec![
 				Perm::PairedRead,
             ],
@@ -57,7 +57,7 @@ impl TapTypeCharacteristic {
 }
 
 #[async_trait]
-impl HapCharacteristic for TapTypeCharacteristic {
+impl HapCharacteristic for FirmwareUpdateProtocolListCharacteristic {
     fn get_id(&self) -> u64 { HapCharacteristic::get_id(&self.0) }
 
     fn set_id(&mut self, id: u64) { HapCharacteristic::set_id(&mut self.0, id) }
@@ -149,24 +149,24 @@ impl HapCharacteristic for TapTypeCharacteristic {
     fn set_pid(&mut self, pid: Option<u64>) { HapCharacteristic::set_pid(&mut self.0, pid) }
 }
 
-impl HapCharacteristicSetup for TapTypeCharacteristic {
+impl HapCharacteristicSetup for FirmwareUpdateProtocolListCharacteristic {
     fn set_event_emitter(&mut self, event_emitter: Option<pointer::EventEmitter>) {
         HapCharacteristicSetup::set_event_emitter(&mut self.0, event_emitter)
     }
 }
 
-impl CharacteristicCallbacks<u16> for TapTypeCharacteristic {
-    fn on_read(&mut self, f: Option<impl OnReadFn<u16>>) { CharacteristicCallbacks::on_read(&mut self.0, f) }
+impl CharacteristicCallbacks<Vec<u8>> for FirmwareUpdateProtocolListCharacteristic {
+    fn on_read(&mut self, f: Option<impl OnReadFn<Vec<u8>>>) { CharacteristicCallbacks::on_read(&mut self.0, f) }
 
-    fn on_update(&mut self, f: Option<impl OnUpdateFn<u16>>) { CharacteristicCallbacks::on_update(&mut self.0, f) }
+    fn on_update(&mut self, f: Option<impl OnUpdateFn<Vec<u8>>>) { CharacteristicCallbacks::on_update(&mut self.0, f) }
 }
 
-impl AsyncCharacteristicCallbacks<u16> for TapTypeCharacteristic {
-    fn on_read_async(&mut self, f: Option<impl OnReadFuture<u16>>) {
+impl AsyncCharacteristicCallbacks<Vec<u8>> for FirmwareUpdateProtocolListCharacteristic {
+    fn on_read_async(&mut self, f: Option<impl OnReadFuture<Vec<u8>>>) {
         AsyncCharacteristicCallbacks::on_read_async(&mut self.0, f)
     }
 
-    fn on_update_async(&mut self, f: Option<impl OnUpdateFuture<u16>>) {
+    fn on_update_async(&mut self, f: Option<impl OnUpdateFuture<Vec<u8>>>) {
         AsyncCharacteristicCallbacks::on_update_async(&mut self.0, f)
     }
 }

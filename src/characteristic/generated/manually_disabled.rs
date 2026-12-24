@@ -27,21 +27,24 @@ use crate::{
 // TODO - re-check MaximumDataLength
 /// Manually disabled characteristic.
 #[derive(Debug, Default, Serialize)]
-pub struct ManuallyDisabledCharacteristic(Characteristic<bool>);
+pub struct ManuallyDisabledCharacteristic(Characteristic<u8>);
 
 impl ManuallyDisabledCharacteristic {
     /// Creates a new Manually disabled characteristic.
     pub fn new(id: u64, accessory_id: u64) -> Self {
         #[allow(unused_mut)]
-        let mut c = Self(Characteristic::<bool> {
+        let mut c = Self(Characteristic::<u8> {
             id,
             accessory_id,
             hap_type: HapType::ManuallyDisabled,
-            format: Format::Bool,
+            format: Format::UInt8,
             perms: vec![
 				Perm::Events,
 				Perm::PairedRead,
             ],
+			max_value: Some(1),
+			min_value: Some(0),
+			step_value: Some(1),
             ..Default::default()
         });
 
@@ -156,18 +159,18 @@ impl HapCharacteristicSetup for ManuallyDisabledCharacteristic {
     }
 }
 
-impl CharacteristicCallbacks<bool> for ManuallyDisabledCharacteristic {
-    fn on_read(&mut self, f: Option<impl OnReadFn<bool>>) { CharacteristicCallbacks::on_read(&mut self.0, f) }
+impl CharacteristicCallbacks<u8> for ManuallyDisabledCharacteristic {
+    fn on_read(&mut self, f: Option<impl OnReadFn<u8>>) { CharacteristicCallbacks::on_read(&mut self.0, f) }
 
-    fn on_update(&mut self, f: Option<impl OnUpdateFn<bool>>) { CharacteristicCallbacks::on_update(&mut self.0, f) }
+    fn on_update(&mut self, f: Option<impl OnUpdateFn<u8>>) { CharacteristicCallbacks::on_update(&mut self.0, f) }
 }
 
-impl AsyncCharacteristicCallbacks<bool> for ManuallyDisabledCharacteristic {
-    fn on_read_async(&mut self, f: Option<impl OnReadFuture<bool>>) {
+impl AsyncCharacteristicCallbacks<u8> for ManuallyDisabledCharacteristic {
+    fn on_read_async(&mut self, f: Option<impl OnReadFuture<u8>>) {
         AsyncCharacteristicCallbacks::on_read_async(&mut self.0, f)
     }
 
-    fn on_update_async(&mut self, f: Option<impl OnUpdateFuture<bool>>) {
+    fn on_update_async(&mut self, f: Option<impl OnUpdateFuture<u8>>) {
         AsyncCharacteristicCallbacks::on_update_async(&mut self.0, f)
     }
 }

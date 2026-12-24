@@ -39,7 +39,6 @@ impl VersionCharacteristic {
             hap_type: HapType::Version,
             format: Format::String,
             perms: vec![
-				Perm::Events,
 				Perm::PairedRead,
             ],
 			max_len: Some(64),

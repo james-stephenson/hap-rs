@@ -8,8 +8,11 @@ use crate::{
         HapCharacteristic,
 		ping::PingCharacteristic,
 		activity_interval::ActivityIntervalCharacteristic,
+		connection_health_monitor::ConnectionHealthMonitorCharacteristic,
 		heart_beat::HeartBeatCharacteristic,
+		selected_session_keep_alive_configuration_list::SelectedSessionKeepAliveConfigurationListCharacteristic,
 		sleep_interval::SleepIntervalCharacteristic,
+		supported_session_keep_alive_configuration_list::SupportedSessionKeepAliveConfigurationListCharacteristic,
 	},
     HapType,
 };
@@ -33,10 +36,16 @@ pub struct AccessoryRuntimeInformationService {
 
 	/// Activity Interval characteristic (optional).
 	pub activity_interval: Option<ActivityIntervalCharacteristic>,
+	/// Connection Health Monitor characteristic (optional).
+	pub connection_health_monitor: Option<ConnectionHealthMonitorCharacteristic>,
 	/// Heart Beat characteristic (optional).
 	pub heart_beat: Option<HeartBeatCharacteristic>,
+	/// Selected Session Keep-alive Configuration List characteristic (optional).
+	pub selected_session_keep_alive_configuration_list: Option<SelectedSessionKeepAliveConfigurationListCharacteristic>,
 	/// Sleep Interval characteristic (optional).
 	pub sleep_interval: Option<SleepIntervalCharacteristic>,
+	/// Supported Session Keep-alive Configuration List characteristic (optional).
+	pub supported_session_keep_alive_configuration_list: Option<SupportedSessionKeepAliveConfigurationListCharacteristic>,
 }
 
 impl AccessoryRuntimeInformationService {
@@ -47,8 +56,11 @@ impl AccessoryRuntimeInformationService {
             hap_type: HapType::AccessoryRuntimeInformation,
 			ping: PingCharacteristic::new(id + 1 + 0, accessory_id),
 			activity_interval: Some(ActivityIntervalCharacteristic::new(id + 1 + 0 + 1, accessory_id)),
-			heart_beat: Some(HeartBeatCharacteristic::new(id + 1 + 1 + 1, accessory_id)),
-			sleep_interval: Some(SleepIntervalCharacteristic::new(id + 1 + 2 + 1, accessory_id)),
+			connection_health_monitor: Some(ConnectionHealthMonitorCharacteristic::new(id + 1 + 1 + 1, accessory_id)),
+			heart_beat: Some(HeartBeatCharacteristic::new(id + 1 + 2 + 1, accessory_id)),
+			selected_session_keep_alive_configuration_list: Some(SelectedSessionKeepAliveConfigurationListCharacteristic::new(id + 1 + 3 + 1, accessory_id)),
+			sleep_interval: Some(SleepIntervalCharacteristic::new(id + 1 + 4 + 1, accessory_id)),
+			supported_session_keep_alive_configuration_list: Some(SupportedSessionKeepAliveConfigurationListCharacteristic::new(id + 1 + 5 + 1, accessory_id)),
 			..Default::default()
         }
     }
@@ -121,10 +133,19 @@ impl HapService for AccessoryRuntimeInformationService {
 		if let Some(c) = &self.activity_interval {
 		    characteristics.push(c);
 		}
+		if let Some(c) = &self.connection_health_monitor {
+		    characteristics.push(c);
+		}
 		if let Some(c) = &self.heart_beat {
 		    characteristics.push(c);
 		}
+		if let Some(c) = &self.selected_session_keep_alive_configuration_list {
+		    characteristics.push(c);
+		}
 		if let Some(c) = &self.sleep_interval {
+		    characteristics.push(c);
+		}
+		if let Some(c) = &self.supported_session_keep_alive_configuration_list {
 		    characteristics.push(c);
 		}
 		characteristics
@@ -138,10 +159,19 @@ impl HapService for AccessoryRuntimeInformationService {
 		if let Some(c) = &mut self.activity_interval {
 		    characteristics.push(c);
 		}
+		if let Some(c) = &mut self.connection_health_monitor {
+		    characteristics.push(c);
+		}
 		if let Some(c) = &mut self.heart_beat {
 		    characteristics.push(c);
 		}
+		if let Some(c) = &mut self.selected_session_keep_alive_configuration_list {
+		    characteristics.push(c);
+		}
 		if let Some(c) = &mut self.sleep_interval {
+		    characteristics.push(c);
+		}
+		if let Some(c) = &mut self.supported_session_keep_alive_configuration_list {
 		    characteristics.push(c);
 		}
 		characteristics
