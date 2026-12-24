@@ -113,8 +113,9 @@ impl AccessoryDatabase {
                                 if hap_type {
                                     result_object.hap_type = Some(characteristic.get_type());
                                 }
-                                if ev {
-                                    result_object.ev = characteristic.get_event_notifications();
+                                // Whether this connection subscribed is filled in by the caller.
+                                if ev && characteristic.get_perms().contains(&Perm::Events) {
+                                    result_object.ev = Some(false);
                                 }
                             } else {
                                 result_object.status = Some(Status::WriteOnlyCharacteristic as i32);
@@ -150,7 +151,11 @@ impl AccessoryDatabase {
                             let characteristic_perms = characteristic.get_perms();
                             if let Some(ev) = write_object.ev {
                                 if characteristic_perms.contains(&Perm::Events) {
-                                    characteristic.set_event_notifications(Some(ev));
+                                    // The flag says whether to emit events at all. It is never cleared here, because other
+                                    // connections may still be subscribed; each is sent only what it subscribed to.
+                                    if ev {
+                                        characteristic.set_event_notifications(Some(true));
+                                    }
                                     let subscription = (write_object.aid, write_object.iid);
                                     let mut es = event_subscriptions.lock().await;
                                     let pos = es.iter().position(|&s| s == subscription);
@@ -199,10 +204,61 @@ impl AccessoryDatabase {
     }
 }
 
-// #[cfg(test)]
-// mod tests {
-//     use super::*;
+#[cfg(test)]
+mod tests {
+    use std::sync::atomic::{AtomicUsize, Ordering};
 
-//     #[test]
-//     fn test_json_serialization() {} // TODO: test it
-// }
+    use futures::FutureExt;
+    use serde_json::json;
+
+    use super::*;
+    use crate::{
+        accessory::{AccessoryInformation, lightbulb::LightbulbAccessory},
+        characteristic::HapCharacteristic,
+        event::{Event, EventEmitter},
+    };
+
+    fn subscribe(iid: u64, ev: bool) -> WriteObject {
+        serde_json::from_value(json!({ "aid": 1, "iid": iid, "ev": ev })).unwrap()
+    }
+
+    #[tokio::test]
+    async fn one_controller_unsubscribing_keeps_events_for_the_others() {
+        let events = Arc::new(AtomicUsize::new(0));
+        let mut event_emitter = EventEmitter::new();
+        let counter = events.clone();
+        event_emitter.add_listener(Box::new(move |event| {
+            if let Event::CharacteristicValueChanged { .. } = event {
+                counter.fetch_add(1, Ordering::SeqCst);
+            }
+            async {}.boxed()
+        }));
+        let mut database = AccessoryDatabase::new(Arc::new(Mutex::new(event_emitter)));
+        let lightbulb = LightbulbAccessory::new(1, AccessoryInformation::default()).unwrap();
+        let iid = lightbulb.lightbulb.power_state.get_id();
+        let accessory = database.add_accessory(Box::new(lightbulb)).unwrap();
+
+        // each connection has its own list of subscriptions
+        let (phone, hub) = (Arc::new(Mutex::new(vec![])), Arc::new(Mutex::new(vec![])));
+        database
+            .write_characteristic(subscribe(iid, true), &phone)
+            .await
+            .unwrap();
+        database.write_characteristic(subscribe(iid, true), &hub).await.unwrap();
+        database
+            .write_characteristic(subscribe(iid, false), &phone)
+            .await
+            .unwrap();
+        assert_eq!(*hub.lock().await, [(1, iid)], "the hub is still subscribed");
+
+        let mut accessory = accessory.lock().await;
+        for service in accessory.get_mut_services() {
+            for characteristic in service.get_mut_characteristics() {
+                if characteristic.get_id() == iid {
+                    characteristic.set_value(json!(true)).await.unwrap();
+                }
+            }
+        }
+        assert_eq!(events.load(Ordering::SeqCst), 1, "the hub gets no event");
+    }
+}

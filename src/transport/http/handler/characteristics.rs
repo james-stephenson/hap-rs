@@ -26,7 +26,7 @@ impl JsonHandlerExt for GetCharacteristics {
         uri: Uri,
         _: Body,
         _: pointer::ControllerId,
-        _: pointer::EventSubscriptions,
+        event_subscriptions: pointer::EventSubscriptions,
         _: pointer::Config,
         _: pointer::Storage,
         accessory_database: pointer::AccessoryDatabase,
@@ -64,6 +64,9 @@ impl JsonHandlerExt for GetCharacteristics {
                             if res_object.status != Some(0) {
                                 some_err = true;
                                 res_object.value = None;
+                            }
+                            if res_object.ev.is_some() {
+                                res_object.ev = Some(event_subscriptions.lock().await.contains(&(aid, iid)));
                             }
                             res_object
                         },
@@ -232,5 +235,41 @@ mod tests {
             .await;
         std::fs::remove_dir_all(dir).ok();
         assert_eq!(response.unwrap().status(), StatusCode::NO_CONTENT);
+    }
+
+    /// A read with `ev=1` reports the subscription of the connection that asks (#26).
+    #[tokio::test]
+    async fn a_read_reports_the_subscription_of_its_connection() {
+        let event_emitter = Arc::new(Mutex::new(EventEmitter::new()));
+        let mut database = AccessoryDatabase::new(event_emitter.clone());
+        let lightbulb = LightbulbAccessory::new(1, AccessoryInformation::default()).unwrap();
+        let iid = lightbulb.lightbulb.power_state.get_id();
+        database.add_accessory(Box::new(lightbulb)).unwrap();
+        let database = Arc::new(Mutex::new(database));
+
+        let dir = std::env::temp_dir().join(format!("hap-ev-test-{}", std::process::id()));
+        let storage: Box<dyn Storage> = Box::new(FileStorage::new(&dir).await.unwrap());
+        let storage = Arc::new(Mutex::new(storage));
+        let uri: Uri = format!("/characteristics?id=1.{iid}&ev=1").parse().unwrap();
+
+        for (subscriptions, expected) in [(vec![(1, iid)], true), (vec![], false)] {
+            let response = GetCharacteristics::new()
+                .handle(
+                    uri.clone(),
+                    Body::empty(),
+                    Arc::new(RwLock::new(None)),
+                    Arc::new(Mutex::new(subscriptions)),
+                    Arc::new(Mutex::new(Config::default())),
+                    storage.clone(),
+                    database.clone(),
+                    event_emitter.clone(),
+                )
+                .await
+                .unwrap();
+            let body = hyper::body::to_bytes(response.into_body()).await.unwrap();
+            let body: serde_json::Value = serde_json::from_slice(&body).unwrap();
+            assert_eq!(body["characteristics"][0]["ev"], serde_json::json!(expected), "{body}");
+        }
+        std::fs::remove_dir_all(dir).ok();
     }
 }
