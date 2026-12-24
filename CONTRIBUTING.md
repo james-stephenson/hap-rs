@@ -42,7 +42,7 @@ cargo test --workspace
 
 ## Generated code
 
-`src/*/generated/`, `src/hap_type.rs`, `src/accessory/category.rs` and most of `examples/` come from
+`src/*/generated/`, `src/hap_type.rs` and `src/accessory/category.rs` come from
 `cargo run -p hap-codegen`. Change the templates in `codegen/src/main.rs` rather than
 the generated files.
 
