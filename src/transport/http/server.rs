@@ -6,10 +6,12 @@ use futures::{
 use hyper::{Body, Method, Request, Response, StatusCode, server::conn::Http, service::Service};
 use log::{debug, error, info};
 use std::{
+    io,
     net::SocketAddr,
     pin::Pin,
     sync::Arc,
     task::{Context, Poll},
+    time::Duration,
 };
 use tokio::net::TcpListener;
 
@@ -80,6 +82,40 @@ impl Api {
                 put_characteristics: Arc::new(Mutex::new(Box::new(JsonHandler::from(UpdateCharacteristics::new())))),
                 pairings: Arc::new(Mutex::new(Box::new(TlvHandler::from(Pairings::new())))),
                 identify: Arc::new(Mutex::new(Box::new(JsonHandler::from(Identify::new())))),
+            },
+        }
+    }
+}
+
+/// How long to wait after an accept that failed for a lasting cause, such as a shortage of file descriptors, so that
+/// it does not become a busy loop.
+const ACCEPT_RETRY_DELAY: Duration = Duration::from_millis(100);
+
+/// Whether a failed accept concerns only the connection that was being accepted. Such a failure uses up that
+/// connection, so the next one can be accepted at once; a pause would let a client that keeps resetting hold up
+/// everyone else. macOS reports a connection reset before it was accepted as `InvalidInput` without an OS error code.
+fn is_client_error(error: &io::Error) -> bool {
+    match error.kind() {
+        io::ErrorKind::ConnectionAborted | io::ErrorKind::ConnectionReset => true,
+        io::ErrorKind::InvalidInput => error.raw_os_error().is_none(),
+        _ => false,
+    }
+}
+
+/// Waits for the next connection. A failed accept is logged and retried, and never stops the server.
+async fn next_connection<T, F, Fut>(mut accept: F) -> T
+where
+    F: FnMut() -> Fut,
+    Fut: Future<Output = io::Result<T>>,
+{
+    loop {
+        match accept().await {
+            Ok(connection) => return connection,
+            Err(e) => {
+                error!("accepting a connection failed: {}", e);
+                if !is_client_error(&e) {
+                    tokio::time::sleep(ACCEPT_RETRY_DELAY).await;
+                }
             },
         }
     }
@@ -203,9 +239,9 @@ impl Server {
             mdns_responder.lock().await.update_records().await;
 
             loop {
-                let (stream, _socket_addr) = listener.accept().await?;
+                let (stream, peer_addr) = next_connection(|| listener.accept()).await;
 
-                debug!("incoming TCP stream from {}", stream.peer_addr()?);
+                debug!("incoming TCP stream from {}", peer_addr);
 
                 let (
                     encrypted_stream,
@@ -279,5 +315,71 @@ impl Server {
             Ok(())
         }
         .boxed()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::Mutex as StdMutex;
+
+    /// Keeps the messages logged at error level.
+    struct ErrorLog(StdMutex<Vec<String>>);
+
+    impl log::Log for ErrorLog {
+        fn enabled(&self, metadata: &log::Metadata) -> bool {
+            metadata.level() == log::Level::Error
+        }
+
+        fn log(&self, record: &log::Record) {
+            if self.enabled(record.metadata()) {
+                self.0.lock().unwrap().push(record.args().to_string());
+            }
+        }
+
+        fn flush(&self) {}
+    }
+
+    static ERRORS: ErrorLog = ErrorLog(StdMutex::new(Vec::new()));
+
+    #[tokio::test]
+    async fn a_failed_accept_is_logged_and_retried() {
+        log::set_logger(&ERRORS).expect("no other test sets a logger");
+        log::set_max_level(log::LevelFilter::Error);
+        let client_errors = || {
+            vec![
+                Err(io::Error::from(io::ErrorKind::InvalidInput)),
+                Err(io::Error::from(io::ErrorKind::ConnectionAborted)),
+                Err(io::Error::from(io::ErrorKind::ConnectionReset)),
+            ]
+        };
+
+        // A client's own failure is retried at once.
+        let mut results: Vec<io::Result<u8>> = (0..10).flat_map(|_| client_errors()).collect();
+        results.insert(0, Ok(7));
+        let start = std::time::Instant::now();
+        let connection = next_connection(|| future::ready(results.pop().expect("accept called too often"))).await;
+        assert_eq!(connection, 7);
+        assert!(start.elapsed() < ACCEPT_RETRY_DELAY);
+
+        // Anything else, such as running out of file descriptors, is retried after a pause.
+        let mut results = vec![
+            Ok(8),
+            Err(io::Error::other("too many open files")),
+            Err(io::Error::other("no memory")),
+        ];
+        let start = std::time::Instant::now();
+        let connection = next_connection(|| future::ready(results.pop().expect("accept called too often"))).await;
+        assert_eq!(connection, 8);
+        assert!(start.elapsed() >= 2 * ACCEPT_RETRY_DELAY);
+
+        let logged = ERRORS
+            .0
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|m| m.starts_with("accepting a connection failed"))
+            .count();
+        assert_eq!(logged, 32);
     }
 }
