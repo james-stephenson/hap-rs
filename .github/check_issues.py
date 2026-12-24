@@ -5,7 +5,8 @@
                                                             and decisions that were closed but not recorded
   check_issues.py --draft FILE --title TITLE --labels A,B   a body that is not filed yet
   check_issues.py --template TYPE                           print an empty body
-  check_issues.py --pull-request                            the issues named by the description in $BODY
+  check_issues.py --pull-request                            the issues named by the description in $BODY, and a
+                                                            warning when the status issue is out of date
   check_issues.py --self-test
 
 Exit code: 0 when everything passes, 1 when something does not, 2 when the check could not run.
@@ -24,6 +25,9 @@ SEVERITIES = ("P1", "P2", "P3")
 FIELDS = "number,title,labels,milestone,body,url"
 CLOSES = re.compile(r"\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?):?\s+#(\d+)", re.I)
 REFS = re.compile(r"\brefs?:?\s+#(\d+)", re.I)
+BOX = re.compile(r"^\s*[-*] \[([ xX])\] (.*)$")
+MENTION = re.compile(r"(?<![\w/-])#(\d+)\b")
+STATUS_TITLE = "Status: the order of work"
 NO_ISSUE = re.compile(r"^\W*Issue: none\b[\s,.:;-]*(.*)$", re.I | re.M)
 ITEM_CODE = re.compile(r"^(?:[A-Z]{1,3}-?[A-Z]?\d+[a-z]?|[A-Z])(?: \([^)]*\))?: ")
 TYPE_PREFIX = re.compile(r"^(?:bug|defect|feature|enhancement|task|spec|experiment|decision|decide)\b[^:]{0,6}: ", re.I)
@@ -166,6 +170,122 @@ def check_pull_request(description, required):
     return ok
 
 
+def check_status(title, body, issues):
+    """Return the problems of the pinned status issue. `issues` maps every number to title, state, labels, milestone."""
+    problems = []
+    body = re.sub(r"<!--.*?-->", "", (body or "").replace("\r\n", "\n"), flags=re.S)
+    if title != STATUS_TITLE:
+        problems.append(f"the title is not `{STATUS_TITLE}`")
+    for line in ("Goal", "Working on"):
+        if not re.search(rf"^\*\*{line}:\*\* \S", body, re.M):
+            problems.append(f"has no line `**{line}:**`")
+    parts = sections(body)
+    names = [n for n, _ in parts]
+    for want in ("Needs you", "The plan", "Now"):
+        if not any(n == want or n.startswith(want + ":") for n in names):
+            problems.append(f"missing section `## {want}`")
+    plan = dict(parts).get("The plan", "")
+    if plan and len(re.findall(r"^\|.*\| \*\*Now\*\* \|$", plan, re.M)) != 1:
+        problems.append("the plan needs exactly one row with the state **Now**")
+    live = {n: i for n, i in issues.items() if i["state"] == "OPEN" and "status" not in i["labels"]}
+    for name in sorted({i["milestone"] for i in live.values() if i["milestone"]}):
+        if plan and not name.startswith("Backlog") and f"| {name} |" not in plan:
+            problems.append(f"the plan has no row for `{name}`, which has open issues")
+
+    work = "\n".join(text for n, text in parts if n.split(":")[0] in ("Now", "Next", "Later"))
+    seen = []
+    for line in work.split("\n"):
+        box = BOX.match(line)
+        if not box:
+            plain = re.match(r"(?:[-*]|\d+\.) (?:\*\*)?#(\d+)", line)
+            if plain:
+                problems.append(f"`{line.strip()[:40]}` is not a checkbox")
+                seen.append(int(plain.group(1)))
+            continue
+        text = box.group(2).replace("**", "").strip()
+        text = text[: -len(", in progress")] if text.endswith(", in progress") else text
+        number = re.match(r"#(\d+)\b\s*(.*)$", text)
+        if not number:
+            continue
+        n, shown = int(number.group(1)), number.group(2)
+        if n in seen:
+            problems.append(f"#{n} is listed twice")
+        seen.append(n)
+        issue = issues.get(n)
+        if issue is None:
+            problems.append(f"#{n} is not an issue of this repository")
+            continue
+        severity = [s for s in SEVERITIES if s in issue["labels"]]
+        wanted = issue["title"] + (f" ({severity[0]})" if severity else "")
+        if shown != wanted:
+            problems.append(f"#{n} should read `#{n} {wanted}`")
+        if (box.group(1) != " ") != (issue["state"] == "CLOSED"):
+            problems.append(f"#{n} is {issue['state'].lower()}, but its box says otherwise")
+    for n in MENTION.findall((re.search(r"^\*\*Working on:\*\*(.*)$", body, re.M) or [None, ""])[1]):
+        if int(n) not in live:
+            problems.append(f"Working on names #{n}, which is not open")
+    for n in sorted(set(live) - set(seen)):
+        if "decision" not in live[n]["labels"]:
+            problems.append(f"#{n} is open in `{live[n]['milestone'] or 'no milestone'}`, but it is not in Now, Next or Later")
+    later = dict(parts).get("Later", "")
+    if re.search(r"^- \[", re.sub(r"<details>.*?</details>", "", later, flags=re.S), re.M):
+        problems.append("a list under Later is not folded with `<details>`")
+    return problems + check_needs_you(parts, live)
+
+
+def check_needs_you(parts, live):
+    """The section for the owner: before the plan, with every open decision and nothing that is settled."""
+    names = [n for n, _ in parts]
+    if "Needs you" not in names:
+        return []
+    problems = []
+    if "The plan" in names and names.index("Needs you") > names.index("The plan"):
+        problems.append("`## Needs you` comes before `## The plan`")
+    text = dict(parts)["Needs you"]
+    for want in ("Decisions", "To do"):
+        if not re.search(rf"^### {want}\n+\S", text, re.M):
+            problems.append(f"`## Needs you` has no `### {want}`, or it is empty; write None")
+    found = re.search(r"^### Decisions\n(.*?)(?=^### |\Z)", text, re.M | re.S)
+    listed = {}
+    for item in re.split(r"^(?=- \[)", found.group(1) if found else "", flags=re.M):
+        box = re.match(r"- \[[ xX]\] (?:\*\*)?#(\d+)\b", item)
+        if box:
+            listed[int(box.group(1))] = item
+    for n, item in listed.items():
+        if n not in live or "decision" not in live[n]["labels"]:
+            problems.append(f"#{n} under Decisions is not an open decision")
+        elif not item.split("\n")[0].endswith(f"#{n} {live[n]['title']}"):
+            problems.append(f"#{n} should read `#{n} {live[n]['title']}`")
+        elif "**Answered" not in item and not ("**Recommended:**" in item and "**If you do not answer:**" in item):
+            problems.append(f"#{n} needs the lines **Recommended:** and **If you do not answer:**")
+    for n in sorted(n for n, i in live.items() if "decision" in i["labels"] and n not in listed):
+        problems.append(f"#{n} is an open decision, but it is not under Decisions")
+    return problems
+
+
+def plan_warning(number, problems):
+    """One annotation for a pull request, or None. A line break in an annotation is written %0A."""
+    if not problems:
+        return None
+    lines = [f"The plan in #{number} is out of date. This does not block the pull request."] + [f"- {p}" for p in problems]
+    return "::warning title=Status issue::" + "%0A".join(x.replace("%", "%25").replace("\n", " ") for x in lines)
+
+
+def warn_about_plan():
+    """Print a warning when the status issue is out of date. A pull request never fails for it, also not on an error."""
+    try:
+        for i in gh_json("issue", "list", "--state", "open", "--label", "status", "--json", "number,title,body"):
+            print(plan_warning(i["number"], check_status(i["title"], i["body"], all_issues())) or f"plan #{i['number']} ok")
+    except Exception as error:
+        print(f"::notice title=Status issue::the plan could not be checked: {type(error).__name__}")
+
+
+def all_issues():
+    got = gh_json("issue", "list", "--state", "all", "--limit", "2000", "--json", "number,title,state,labels,milestone")
+    return {i["number"]: {"title": i["title"], "state": i["state"], "labels": [x["name"] for x in i["labels"]],
+                          "milestone": (i["milestone"] or {}).get("title")} for i in got}
+
+
 def gh_json(*args):
     """Run gh on the repository that `origin` names: in a fork, gh would otherwise use the upstream repository.
 
@@ -276,7 +396,52 @@ def self_test(required):
         if len(check_link(held, closes, required)) != expect:
             failed += 1
             print(f"FAIL a blocked issue, closes={closes}")
-    total = len(cases) + len(texts) + len(gates) + 6
+    known = {
+        1: {"title": "It fails", "state": "CLOSED", "labels": ["bug", "P1"], "milestone": "Phase 1: a"},
+        2: {"title": "Add it", "state": "OPEN", "labels": ["feature"], "milestone": "Phase 1: a"},
+        3: {"title": "Later", "state": "OPEN", "labels": ["task"], "milestone": "Phase 2: b"},
+        4: {"title": "Some day", "state": "OPEN", "labels": ["task"], "milestone": "Backlog"},
+        5: {"title": "Should it?", "state": "OPEN", "labels": ["decision"], "milestone": "Backlog"},
+        9: {"title": STATUS_TITLE, "state": "OPEN", "labels": ["status"], "milestone": None},
+    }
+    plan = ("**Goal:** x.\n**Working on:** #2\n\n## Needs you\n### Decisions\n"
+            "- [ ] #5 Should it?\n  - **Recommended:** yes.\n  - **If you do not answer:** no.\n\n### To do\n- None\n\n"
+            "## The plan\n| Phase | When it is done | State |\n| --- | --- | --- |\n"
+            "| Phase 1: a | x | **Now** |\n| Phase 2: b | y | Next |\n\n## Now: a\n### First\n- [x] #1 It fails (P1)\n"
+            "- [ ] **#2 Add it**, in progress\n  - Needs o/r#7.\n\n## Later\n<details><summary>Phase 2: b</summary>\n\n"
+            "- [ ] #3 Later\n- [ ] #4 Some day\n\n</details>\n")
+    boards = [
+        ("a good status issue", plan, None),
+        ("a box that was not ticked", plan.replace("[x] #1", "[ ] #1"), "is closed"),
+        ("a box ticked too early", plan.replace("[ ] **#2", "[x] **#2"), "is open"),
+        ("a changed title", plan.replace("#2 Add it", "#2 Add that"), "should read"),
+        ("a bug without its severity", plan.replace(" (P1)", ""), "should read"),
+        ("a bare number", plan.replace("**#2 Add it**, in progress", "#2"), "should read"),
+        ("a numbered list", plan.replace("- [ ] **#2 Add it**, in progress", "1. #2"), "not a checkbox"),
+        ("an open issue left out", plan.replace("- [ ] **#2 Add it**, in progress\n", "").replace("#2\n", "none\n"), "not in Now"),
+        ("a later issue left out", plan.replace("- [ ] #4 Some day\n", ""), "not in Now"),
+        ("a later list in the open", plan.replace("<details><summary>Phase 2: b</summary>\n", "").replace("</details>\n", ""), "not folded"),
+        ("a decision left out", plan.replace("- [ ] #5 Should it?", "- None"), "is an open decision"),
+        ("a decision without a default", plan.replace("  - **If you do not answer:** no.\n", ""), "needs the lines"),
+        ("a decision that is settled", plan.replace("- [ ] #5 Should", "- [ ] #1 It fails\n- [ ] #5 Should"), "not an open decision"),
+        ("an empty part for the owner", plan.replace("### To do\n- None\n", "### To do\n"), "To do"),
+        ("a phase without a row", plan.replace("| Phase 2: b | y | Next |\n", ""), "no row for"),
+        ("no current phase", plan.replace("**Now**", "Next"), "exactly one row"),
+        ("working on something closed", plan.replace("on:** #2", "on:** #1"), "not open"),
+        ("no section for the owner", plan.replace("## Needs you", "## Other"), "Needs you"),
+        ("the owner comes last", plan.replace("## The plan", "## Zz").replace("## Needs you", "## The plan\n| Phase 1: a | x | **Now** |\n| Phase 2: b | x | Next |\n\n## Needs you"), "comes before"),
+        ("an unknown number", plan.replace("- [x] #1", "- [ ] #8 X\n- [x] #1"), "not an issue"),
+    ]
+    for name, text, expect in boards:
+        got = check_status(STATUS_TITLE, text, known)
+        if not (got == [] if expect is None else len(got) == 1 and expect in got[0]):
+            failed += 1
+            print(f"FAIL {name}: {got}")
+    warning = plan_warning(7, ["#1 is closed, 100% done", "#2 is open"]) or ""
+    if plan_warning(7, []) is not None or "\n" in warning or not warning.endswith("%0A- #1 is closed, 100%25 done%0A- #2 is open"):
+        failed += 1
+        print(f"FAIL the warning about the plan: {warning}")
+    total = len(cases) + len(texts) + len(gates) + len(boards) + 7
     print(f"{total - failed} of {total} passed")
     return failed == 0
 
@@ -295,7 +460,9 @@ def main():
     if a.self_test:
         return 0 if self_test(required) else 1
     if a.pull_request:
-        return 0 if check_pull_request(os.environ.get("BODY"), required) else 1
+        ok = check_pull_request(os.environ.get("BODY"), required)
+        warn_about_plan()
+        return 0 if ok else 1
     if a.template:
         accept = "- [ ] "
         if a.template == "decision":
@@ -327,6 +494,8 @@ def main():
     for i in sorted(issues, key=lambda x: x["number"]):
         labels = [x["name"] for x in i["labels"]]
         problems = check(i["title"], labels, i["body"], i["milestone"], required)
+        if "status" in labels:
+            problems += check_status(i["title"], i["body"], all_issues())
         waiting += "needs-detail" in labels
         bad += bool(problems)
         if problems:
