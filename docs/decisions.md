@@ -55,6 +55,11 @@ sha2 0.10, hkdf 0.12 and srp 0.6 belong together. Moving to the newest RustCrypt
 - **Template line breaks matter.** Handlebars removes a line that holds only a block tag, newline included. Compare
   the generated output after changing a template.
 
+## Sessions
+
+- **Requests are closed by default.** `Api::call` answers 470 to everything on an unverified connection except pair setup,
+  pair verify and identify. A new route needs no check of its own; opening one is a deliberate change to that list.
+
 ## Upstream
 
 Checked on 2026-12-23: `ewilken/hap-rs` `main` ended at `acf45bd` (April 2023), which this fork already contains.

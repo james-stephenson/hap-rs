@@ -19,7 +19,7 @@ use crate::{
     pointer,
     transport::{
         http::{
-            EventObject, event_response,
+            EventObject, Status, event_response,
             handler::{
                 HandlerExt, JsonHandler, TlvHandler,
                 accessories::Accessories,
@@ -29,7 +29,7 @@ use crate::{
                 pair_verify::PairVerify,
                 pairings::Pairings,
             },
-            status_response,
+            json_response, status_response,
         },
         tcp::{EncryptedStream, Session, StreamWrapper},
     },
@@ -85,6 +85,13 @@ impl Api {
     }
 }
 
+/// HAP's answer to a request on a connection that has not completed pair verify.
+fn unverified_response() -> Result<Response<Body>> {
+    let body = serde_json::to_vec(&serde_json::json!({ "status": Status::InsufficientPrivileges as i32 }))?;
+    let status = StatusCode::from_u16(470).expect("470 is a valid status code"); // Connection Authorization Required
+    json_response(body, status)
+}
+
 impl Service<Request<Body>> for Api {
     type Error = Error;
     type Future = Pin<Box<dyn Future<Output = std::result::Result<Self::Response, Self::Error>> + Send>>;
@@ -98,6 +105,14 @@ impl Service<Request<Body>> for Api {
         let (parts, body) = req.into_parts();
         let method = parts.method;
         let uri = parts.uri;
+
+        // Closed by default: until pair verify has completed on this connection, only pairing and identify are
+        // answered. `controller_id` is set once, by the encrypted stream, after a successful pair verify. Identify
+        // refuses itself once the accessory is paired.
+        let open = matches!(uri.path(), "/pair-setup" | "/pair-verify" | "/identify");
+        if !open && self.controller_id.read().expect("reading controller_id").is_none() {
+            return future::ready(unverified_response()).boxed();
+        }
 
         let mut handler: Option<Arc<Mutex<Box<dyn HandlerExt + Send + Sync>>>> = match (method, uri.path()) {
             (Method::POST, "/pair-setup") => Some(self.handlers.pair_setup.clone()),
