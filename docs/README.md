@@ -6,6 +6,7 @@ not in anyone's notes or local files.
 | File | What it holds |
 | --- | --- |
 | [roadmap.md](roadmap.md) | Where the project stands, what to do next, and the planned and blocked work |
+| [issues.md](issues.md) | How issues are written, labeled, checked and closed |
 | [decisions.md](decisions.md) | Choices already made, why, and pitfalls not to rediscover |
 | [../CONTRIBUTING.md](../CONTRIBUTING.md) | How a change is branched, checked, described and merged |
 
@@ -20,9 +21,9 @@ Python 3 (see [../codegen/gen/README.md](../codegen/gen/README.md)).
 
 ## GitHub issues
 
-Each unfinished roadmap item has an issue with the same ID, for discussion and for a pull request to close. The
-roadmap holds the state; if the two disagree, the roadmap is right and the issue is corrected. A new item gets a
-roadmap row and an issue in the same pull request.
+The issues hold the work: what is open, blocked or done, how to reproduce it, and when it is finished. They are
+written as [issues.md](issues.md) says, which also covers security faults, since this repository is public. If the
+roadmap and an issue disagree about what is open or done, the issue is right.
 
 ## Keeping it current
 

@@ -1,6 +1,6 @@
 # hap-rs roadmap
 
-**Updated:** 2026-12-23  **Source of record:** this file  **Applies to:** hap 0.1.0-pre.16
+**Updated:** 2026-12-23  **Source of record:** this file for the phases; the issues for what is open or done  **Applies to:** hap 0.1.0-pre.16
 
 This file describes `main` as it is once the change carrying this version is merged. **Done** means it is on `main`.
 
@@ -39,8 +39,8 @@ trusted.** It has also not been paired with a real Apple device since pair setup
 | 5 | Newer protocol stack | The newest crypto crates and hyper 1.x | Planned, partly blocked |
 | 6 | Housekeeping | The repository describes this fork, with less noise | Planned |
 
-Each unfinished item has a GitHub issue, linked in its row. This file is the source of record: an issue is closed by
-the pull request that marks its item **Done** here.
+Each unfinished item has a GitHub issue, linked in its row. The issue is the record of
+whether the item is done; a pull request closes it with `Closes #N`.
 
 ## Phase 1: foundation
 
