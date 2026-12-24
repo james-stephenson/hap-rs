@@ -8,7 +8,7 @@
                                                    Semantic Versioning in a pull request
   release.py --self-test
 
-.github/workflows/release.yml runs these. This file is the same in every repository listed in .github/check_shared.py.
+.github/workflows/release.yml runs these. This file belongs to base-template; change it there (docs/templates.md).
 Exit code: 0 when it worked, 1 when a check found a problem, 2 when a release is not possible, with the reason.
 """
 import argparse
@@ -69,14 +69,16 @@ def too_low(new, version, changes):
 
 
 def version_file():
-    """The file that holds the version, and the pattern that finds it: Cargo.toml, or __init__.py of a Python package."""
+    """The file that holds the version, and the pattern that finds it: Cargo.toml, a Python package, or a file VERSION."""
     cargo = ROOT / "Cargo.toml"
     if cargo.is_file():
         return cargo, re.compile(r'(^\[(?:workspace\.)?package\]\n(?:(?!\[).*\n)*?version = ")([^"]+)(")', re.M)
     for path in sorted(ROOT.glob("*/__init__.py")):
         if re.search(r'^__version__ = "', path.read_text(encoding="utf-8"), re.M):
             return path, re.compile(r'(^__version__ = ")([^"]+)(")', re.M)
-    raise NotPossible("found no version in Cargo.toml or in __init__.py of a package")
+    if (ROOT / "VERSION").is_file():
+        return ROOT / "VERSION", re.compile(r"(\A)(\S+)(\n?)")
+    raise NotPossible("found no version in Cargo.toml, in __init__.py of a package or in a file VERSION")
 
 
 def current_version():
@@ -97,7 +99,7 @@ def baseline(tag):
     if tag:
         return tag
     path, _ = version_file()
-    line = rf'^(version|__version__) = "{re.escape(current_version())}"'
+    line = re.escape(current_version()) if path.name == "VERSION" else rf'^(version|__version__) = "{re.escape(current_version())}"'
     return git("log", "--first-parent", "--format=%H", "-1", f"-G{line}", "--", str(path.relative_to(ROOT))).strip() or None
 
 

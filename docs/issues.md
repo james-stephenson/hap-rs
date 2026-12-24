@@ -1,6 +1,6 @@
 # Issue standard
 
-**Status:** adopted by the owner on 2026-12-24. **Applies to:** the repositories listed in `.github/check_shared.py`, and every repository started from rust-template. Each repository keeps an identical copy of this file and of the others listed in `.github/check_shared.py`. A change to one is made in all of them and merged together, and `python3 .github/check_shared.py` shows whether they still agree. Commands that differ by repository (test, lint, live checks) stay in its `CONTRIBUTING.md`.
+**Status:** adopted by the owner on 2026-12-24. This file belongs to base-template; change it there ([templates.md](templates.md)). Commands that differ by repository (test, lint, live checks) stay in its `CONTRIBUTING.md`.
 
 "Must" is a rule. "Should" is a rule that may be broken when the issue says why.
 
@@ -222,7 +222,7 @@ The steps that apply to every change live in `CONTRIBUTING.md` and must not be c
 
 ## 11. Security faults in a public repository
 
-hap-rs is public. A new fault that lets someone bypass authentication, crash the service from the network or read private data is reported through a private security advisory. It becomes a public issue when the fix is released.
+In a public repository, a new fault that lets someone bypass authentication, crash the service from the network or read private data is reported through a private security advisory. It becomes a public issue when the fix is released.
 
 ## 12. Checking
 

@@ -8,7 +8,7 @@ name: Release
 #   tag        points at the commit on main that has this version, and is made here only
 #   release    is published last, when everything is attached
 #
-# docs/releases.md is the standard. This file is the same in every repository listed in .github/check_shared.py. What
+# docs/releases.md is the standard. This file belongs to base-template; change it there. What
 # differs is in scripts/release-version.sh and scripts/release-files.sh, when a repository has them.
 on:
   workflow_dispatch:

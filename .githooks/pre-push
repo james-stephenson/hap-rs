@@ -2,7 +2,7 @@
 # Before a push: the branch name and every commit being pushed must follow the convention (see CONTRIBUTING.md).
 # Commits already on the remote are not rechecked, so history from before the convention never blocks a push.
 # A version tag is made by the Release workflow only (docs/releases.md).
-# This file is the same in every repository listed in .github/check_shared.py.
+# This file belongs to base-template; change it there (docs/templates.md).
 types='build|chore|ci|docs|feat|fix|perf|refactor|revert|style|test'
 hooks=$(dirname "$0")
 zero() { printf '%s' "$1" | grep -qE '^0+$'; }
@@ -19,6 +19,8 @@ while read -r lref lsha rref rsha; do
   case "$rref" in refs/heads/*) ;; *) continue ;; esac
   zero "$lsha" && continue # deleting a remote branch
   branch=${rref#refs/heads/}
+  # The first push of a new repository can only be main; nothing is on the remote yet.
+  [ "$branch" = main ] && zero "$rsha" && continue
   if ! printf '%s\n' "$branch" | grep -qE "^(($types)/[a-z0-9]+(-[a-z0-9]+)*|release/v[0-9]+\.[0-9]+\.[0-9]+(-[a-z0-9.]+)?)$"; then
     echo "pre-push: branch '$branch' must be <type>/<kebab-case> or release/vX.Y.Z; rename the branch: git branch -m <new-name>" >&2
     exit 1

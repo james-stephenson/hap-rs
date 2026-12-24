@@ -13,6 +13,7 @@ exclude = [
     ".githooks",
     ".github",
     ".gitignore",
+    "AGENTS.md",
     "CONTRIBUTING.md",
     "commitlint.config.mjs",
     "docs",
@@ -20,7 +21,6 @@ exclude = [
     "LICENSE-APACHE",
     "LICENSE-MIT",
     "README.md",
-    "rls.toml",
     "rustfmt.toml",
     "scripts",
 ]
