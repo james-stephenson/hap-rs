@@ -3,6 +3,7 @@ name: conventional
 # Enforces Conventional Commits on every PR: each commit and the title (commitlint, config-conventional), the
 # branch name (<type>/<kebab-case> or release/vX.Y.Z), and a filled-in description. Title, branch and body reach
 # the scripts as environment variables, never interpolated into the script, so they can't inject commands.
+# This file is the same in every repository listed in .github/check_shared.py.
 on:
   pull_request:
     types: [opened, edited, synchronize, reopened]
@@ -11,23 +12,38 @@ permissions:
   contents: read
   issues: read
 
+# A newer push or edit makes the earlier check pointless. Each job is billed per started minute.
 concurrency:
-  group: conventional-${{ github.ref }}
+  group: conventional-${{ github.event.pull_request.number }}
   cancel-in-progress: true
 
 jobs:
   conventional:
-    name: conventional
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    defaults:
+      run:
+        working-directory: repo
     steps:
-      - uses: actions/checkout@v7
-        with:
-          ref: ${{ github.event.pull_request.head.sha }}
-          fetch-depth: 0
+      # actions/checkout initializes a SHA-1 repository and then fetches into it, which fails for a SHA-256
+      # repository ("couldn't find remote ref <64-hex id>"). A plain clone takes the object format from GitHub.
+      # The token goes in a one-off header, so it is never stored in the clone's config.
+      - name: Check out
+        working-directory: .
+        env:
+          TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          auth="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 | tr -d '\n')"
+          git -c http.extraheader="$auth" clone --quiet --no-checkout "https://github.com/$REPO.git" repo
+          if ! git -C repo cat-file -e "$HEAD^{commit}" 2>/dev/null; then
+            git -C repo -c http.extraheader="$auth" fetch --quiet origin "$HEAD"  # e.g. a PR from a fork
+          fi
+          git -C repo checkout --quiet --detach "$HEAD"
+          echo "checked out $HEAD ($(git -C repo rev-parse --show-object-format) repository)"
       - name: Install commitlint
         run: npm install --no-save --no-audit --no-fund @commitlint/cli@21 @commitlint/config-conventional@21
-      # Only the PR's own commits are checked, so history from before the convention never fails a PR.
       - name: Commits
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
@@ -48,8 +64,13 @@ jobs:
             echo "::error::branch '$BRANCH' must be <type>/<kebab-case> (types: ${types//|/, }) or release/vX.Y.Z"
             exit 1
           fi
-      # Plans and state live in docs/ and change with the code (see docs/README.md).
+      - name: Description
+        env:
+          BODY: ${{ github.event.pull_request.body }}
+        run: python3 .github/check_pr_body.py
+      # hap-rs keeps its plan in docs/ and changes it with the code (see its docs/README.md).
       - name: Docs in step
+        if: github.event.repository.name == 'hap-rs'
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
           HEAD: ${{ github.event.pull_request.head.sha }}
@@ -59,10 +80,10 @@ jobs:
             echo "::error::nothing under docs/ changed; update it, or add the line 'Docs: no state change' to the description"
             exit 1
           fi
-      - name: Description
+      - name: Shared files
         env:
-          BODY: ${{ github.event.pull_request.body }}
-        run: python3 .github/check_pr_body.py
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: python3 .github/check_shared.py --changed "$BASE"
       # The issue is read live, so correct it and run the job again. The script and the standard come from the base
       # branch, so a pull request cannot loosen its own check; its own copy is used only until the base has this one.
       - name: Issue

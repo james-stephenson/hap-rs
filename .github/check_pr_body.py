@@ -1,4 +1,8 @@
-"""Fail when a required pull request section is missing or holds only the template's guidance."""
+"""Fail when a required pull request section is missing or holds only the template's guidance.
+
+homebase-rs applies the same rule in src/conventional.rs. This file is the same in every repository listed in
+.github/check_shared.py.
+"""
 import os
 import re
 import sys
