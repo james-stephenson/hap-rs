@@ -34,6 +34,8 @@ the issue number ([issues.md](issues.md), section 9).
   a required check that never starts would block the pull request. The cache action is pinned to a commit.
 - **The public interface is compared with `main`** by `cargo semver-checks`, in a job of its own (2026-12-24). A title
   that does not announce a breaking change would give the next release a number that is too low.
+- **The shared rules, checks and workflows come from rust-template** (2026-12-24), and an update arrives as a pull request.
+  This repository keeps its own CI job and does not pin the toolchain; `.github/template.toml` has the reasons.
 
 ## Dependencies
 

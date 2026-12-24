@@ -4,7 +4,7 @@ name: conventional
 # branch name (<type>/<kebab-case> or release/vX.Y.Z), and a filled-in description. They are read from GitHub into files
 # and variables, never interpolated into a script, so they can't inject commands. Reading them also means that running the
 # job again sees a corrected description. The Release workflow starts this by hand for its own pull request.
-# This file is the same in every repository listed in .github/check_shared.py.
+# This file belongs to base-template; change it there (docs/templates.md).
 on:
   pull_request:
     types: [opened, edited, synchronize, reopened]
@@ -82,16 +82,11 @@ jobs:
           python3 .github/release.py check --base "$BASE" --branch "$BRANCH" --title "$(cat "$RUNNER_TEMP/title")" --body-file "$RUNNER_TEMP/body"
       - name: Description
         run: BODY="$(cat "$RUNNER_TEMP/body")" python3 .github/check_pr_body.py
-      # hap-rs keeps its plan in docs/ and changes it with the code (see its docs/README.md).
-      - name: Docs in step
-        if: github.event.repository.name == 'hap-rs'
-        run: |
-          if git diff --quiet "$BASE...$HEAD" -- docs/ && ! grep -q '^Docs: no state change' "$RUNNER_TEMP/body"; then
-            echo "::error::nothing under docs/ changed; update it, or add the line 'Docs: no state change' to the description"
-            exit 1
-          fi
-      - name: Shared files
-        run: python3 .github/check_shared.py --changed "$BASE"
+      - name: Files of the template
+        run: if [ -f .github/template.py ]; then python3 .github/template.py check; fi
+      # Rules that only this repository has. The script gets BASE, HEAD and BODY_FILE, the description.
+      - name: Rules of this repository
+        run: if [ -x scripts/check-pull-request.sh ]; then BODY_FILE="$RUNNER_TEMP/body" scripts/check-pull-request.sh; fi
       # The issue is read live, so correct it and run the job again. The script and the standard come from the base
       # branch, so a pull request cannot loosen its own check; its own copy is used only until the base has this one.
       - name: Issue

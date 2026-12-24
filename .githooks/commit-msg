@@ -2,7 +2,7 @@
 # Conventional Commits for every commit made here (see CONTRIBUTING.md). Turn the hooks on once per clone:
 # git config core.hooksPath .githooks
 # homebase-cli (from homebase-rs) checks the whole message. Without it, only the first line is checked here.
-# This file is the same in every repository listed in .github/check_shared.py.
+# This file belongs to base-template; change it there (docs/templates.md).
 cli=$(command -v homebase-cli 2>/dev/null || echo "$HOME/.local/bin/homebase-cli")
 if [ -x "$cli" ]; then
   exec "$cli" check-commit "$1"

@@ -1,9 +1,8 @@
 <!--
-Title: a Conventional Commits header for the whole change, e.g. `feat(codegen): import HomeKit metadata 889`.
+Title: a Conventional Commits header for the whole change, e.g. `feat(api): add the status call`.
 It becomes the squash-merge commit. Branch: `<type>/<kebab-case>`. Every section below must be filled in;
 the `conventional` check fails on an empty one.
 The title decides the next version: `feat` for a feature, `!` before the colon for a breaking change (docs/releases.md).
-If nothing about the project's state or decisions changes, add a line: `Docs: no state change`.
 -->
 
 ## Summary
@@ -25,7 +24,7 @@ or `Issue: none, <reason>`. The `conventional` check fails without one (docs/iss
 
 ## Testing
 
-<!-- Commands run and their results, plus any manual checks (e.g. pairing with a real device). -->
+<!-- Commands run and their results, plus any manual checks. For documentation and checks: "Standards only, no suite". -->
 
 ## Risk and rollback
 
@@ -34,6 +33,4 @@ or `Issue: none, <reason>`. The `conventional` check fails without one (docs/iss
 ## Checklist
 
 - [ ] Branch name, title and every commit follow Conventional Commits
-- [ ] `cargo test --workspace` and `cargo fmt --all -- --check` pass locally
-- [ ] `docs/` is true as of this merge (roadmap status and next action, decisions)
-- [ ] README updated where behavior changed
+- [ ] README and docs/ updated where behavior changed

@@ -1,85 +1,67 @@
 # Contributing
 
-Every commit, branch and pull request follows [Conventional Commits 1.0.0](https://www.conventionalcommits.org),
-with the rules of commitlint's `@commitlint/config-conventional`. The `conventional` check enforces them on every
-pull request. To check them before pushing too, run `git config core.hooksPath .githooks` once per clone (the hooks
-check the branch name and commit headers).
+## This repository
 
-History from before this convention is left as it is.
+Two parts of this file come from templates. Where they say something else than this part, this part is right.
 
-## Commits
+- **This is a fork, and `gh` uses the upstream repository by default.** Always pass `-R james-stephenson/hap-rs` to `gh issue` and `gh pr`, or the text is posted upstream.
+- **Rust is current stable, not pinned,** and `Cargo.lock` is not committed yet (#18). Clippy and `cargo deny` are not checked yet (#19). So before a pull request run `cargo fmt --all -- --check` and `cargo test --workspace`.
+- **The public interface decides the version.** The job `semver` compares it with `main`, and fails when it changed more than the title says. Mark a change that breaks a user of the crate with `!`, and say in a footer `BREAKING CHANGE:` how to adapt.
+- A release has the source; it is not published to crates.io.
+- History from before Conventional Commits is left as it is.
 
-```
-<type>(<scope>)!: <description>
+### Keeping docs/ in step
 
-<body: what and why, wrapped at 100 characters>
+Plans, state and decisions live in [`docs/`](docs/README.md), and every pull request leaves them true as of its own merge. The `conventional` check fails one that changes nothing under `docs/`, unless its description has a line starting `Docs: no state change`. The rule is in `scripts/check-pull-request.sh`.
 
-BREAKING CHANGE: <what breaks and how to adapt>
-```
+### Building
 
-- **type** is one of `feat`, `fix`, `perf`, `refactor`, `docs`, `test`, `build`, `ci`, `chore`, `style`, `revert`.
-- **scope** is optional, lowercase, and names the area: `codegen`, `server`, `transport`, `storage`, `deps`.
-- **description** is imperative, starts lowercase (an acronym is fine), and has no trailing period.
-- The header is at most 100 characters; body and footer lines too. A blank line separates header and body.
-- A breaking change gets `!` before the colon and a `BREAKING CHANGE:` footer explaining it.
+- Development and test builds carry no debug info, so backtraces have no line numbers. For a command that needs them, set `CARGO_PROFILE_DEV_DEBUG=2`.
+- `scripts/build-release.sh` builds the library and examples for Raspberry Pi, x86-64 Linux and Apple silicon at once. It needs `zig` and `cargo-zigbuild`.
+- `src/*/generated/`, `src/hap_type.rs` and `src/accessory/category.rs` come from `cargo run -p hap-codegen`. Change the templates in `codegen/src/main.rs` and not the generated files.
 
-## Branches
+### Changes from upstream
 
-`<type>/<kebab-case-description>` with the same types, e.g. `feat/hap-metadata-889`, `fix/pair-verify`; releases
-use `release/vX.Y.Z`.
+The check covers every commit that a pull request adds, so merging upstream commits that are not conventional fails it. Bring them in as conventional commits, for example with `git cherry-pick` and another message.
 
-## Pull requests
-
-The title decides the next version, by [Semantic Versioning](docs/releases.md#version): `feat` for a feature, and `!`
-before the colon for a change that breaks something for a user of the crate, such as `feat(api)!: remove the old call`. The
-`conventional` check fails when a commit says more than the title, and when the version is changed by hand. The job `semver` compares the
-public interface with `main`, and fails when it changed more than the title says.
-
-The title is a Conventional Commits header for the whole change. Pull requests are squash-merged, so the title
-becomes the commit on `main` and the description its body. Fill in every section of the pull request template.
-
-CI runs the same two commands on Linux. Before opening one:
-
-```sh
-cargo fmt --all -- --check
-cargo test --workspace
-```
-
-Development and test builds carry no debug info, so backtraces have no line numbers. For a command that needs them,
-set `CARGO_PROFILE_DEV_DEBUG=2`.
-
-`scripts/build-release.sh` builds the library and examples for Raspberry Pi, x86-64 Linux and Apple silicon at
-once. It needs `zig` and `cargo-zigbuild`.
-
-## Generated code
-
-`src/*/generated/`, `src/hap_type.rs` and `src/accessory/category.rs` come from
-`cargo run -p hap-codegen`. Change the templates in `codegen/src/main.rs` rather than
-the generated files.
-
+<!-- begin base-template: change it there -->
 ## Issues
 
-Issues follow [`docs/issues.md`](docs/issues.md). Check a draft before filing it and an issue before starting it:
-`python3 .github/check_issues.py --help`.
+The work is tracked in GitHub issues, written as [`docs/issues.md`](docs/issues.md) says. The pinned status issue holds the order. Check a draft before filing it and an issue before starting it: `python3 .github/check_issues.py --help`.
 
-This repository is a fork, and `gh` uses the upstream repository by default. Always pass `-R james-stephenson/hap-rs`
-to `gh issue` and `gh pr`, or the text is posted upstream.
+## Commits, branches and pull requests
 
-A pull request says `Closes #N`, or `Refs #N` when the issue stays open. The `conventional` check fails when that issue
-does not meet the standard.
+- Every commit and pull request title is a [Conventional Commit](https://www.conventionalcommits.org): `type(scope): description`.
+- The title decides the next version, by [Semantic Versioning](docs/releases.md#version): `feat` for a feature, and `!` before the colon for a change that breaks something for a user, such as `feat(api)!: remove the old call`. The check fails when a commit says more than the title.
+- Work happens on a branch named `type/kebab-case`, never on `main`. Pull requests are squash merged.
+- A pull request fills in Summary, Why, Changes, Testing, and Risk and rollback. It says `Closes #N`, or `Refs #N` when the issue stays open.
+- Run `git config core.hooksPath .githooks` once per clone, so that this is checked before a push. `.github/setup_repo.py --apply` does it too.
+- It is merged when its checks pass. A pull request that changes only documentation or checks needs no local tests.
 
 ## Releases
 
-Start the **Release** workflow under Actions on GitHub; it needs no git on your machine. The version, the tag, the changelog and the notes follow from the commits, as [`docs/releases.md`](docs/releases.md) says. Do not change the version or make a version tag by hand. Text for the notes goes under `## Unreleased` in `CHANGELOG.md`, in the pull request that
-makes the change. A release has the source; it is not published to crates.io.
+Start the **Release** workflow under Actions on GitHub; it needs no git on your machine. The version, the tag, the changelog and the notes follow from the commits, as [`docs/releases.md`](docs/releases.md) says. Do not change the version or make a version tag by hand. Text for the notes goes under `## Unreleased` in `CHANGELOG.md`, in the pull request that makes the change.
 
-## Keeping docs/ in step
+## Files of a template
 
-Plans, state and decisions live in [`docs/`](docs/README.md), and every pull request leaves them true as of its own
-merge. The `conventional` check fails one that changes nothing under `docs/`, unless its description has a line
-starting `Docs: no state change`. Nothing needed to continue the work is kept outside the repository.
+`.github/template.lock.json` lists the files that belong to a template. Change them there, not here: [`docs/templates.md`](docs/templates.md).
+<!-- end base-template -->
 
-## Syncing from upstream
+<!-- begin rust-template: change it there -->
+## Before a merge
 
-The check covers every commit a pull request adds, so merging upstream commits that are not conventional fails it.
-Bring upstream changes in as conventional commits (for example, `git cherry-pick` and reword).
+The checks `check` and `conventional` pass. To run the same as `check` first:
+
+```sh
+cargo fmt --all -- --check
+cargo clippy --workspace --all-targets --locked -- -D warnings
+cargo test --workspace --locked
+```
+
+A pull request that changes only documentation, `.github/`, `.githooks/` or `commitlint.config.mjs` needs none of these, and CI skips them.
+
+## Dependencies
+
+- Versions go in `[workspace.dependencies]`. `Cargo.lock` is committed.
+- `cargo deny check` refuses advisories, unknown sources and licenses that are not listed in `deny.toml`. An exception there says why, and names the issue that removes it.
+<!-- end rust-template -->

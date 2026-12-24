@@ -1,6 +1,6 @@
 # Release standard
 
-**Status:** adopted by the owner on 2026-12-24. This file is the same in every repository listed in `.github/check_shared.py`.
+**Status:** adopted by the owner on 2026-12-24. This file belongs to base-template; change it there ([templates.md](templates.md)).
 
 ## Make a release
 
@@ -23,7 +23,7 @@ The workflow writes the version and the changelog, builds the files, opens a pul
 
 A breaking change is one after which someone who uses this has to change something: a removed or renamed command, tool, parameter, setting or public item, a different default or output that a program reads, or a higher minimum version of something it needs. When in doubt, it is breaking.
 
-- The version is in one place in the code: `Cargo.toml`, or `__version__` of a Python package. Anything else that shows it is written by `scripts/release-version.sh`.
+- The version is in one place in the code: `Cargo.toml`, `__version__` of a Python package, or a file `VERSION` in a repository that has neither. Anything else that shows it is written by `scripts/release-version.sh`.
 - A pre-release has a suffix with a number, such as `1.0.0-rc.1`. The next one counts up. To leave the pre-releases, type the version.
 - `1.0.0` says that others can rely on the interface. It is typed by the owner and never decided from commits.
 
