@@ -4,7 +4,7 @@ use chacha20poly1305::{
 };
 use futures::future::{BoxFuture, FutureExt};
 use generic_array::GenericArray;
-use hyper::{Body, body::Buf};
+use hyper::Body;
 use log::{debug, info};
 use num::BigUint;
 use rand::{TryRngCore, rngs::OsRng};
@@ -74,13 +74,13 @@ impl TlvHandlerExt for PairSetup {
 
     fn parse(&self, body: Body) -> BoxFuture<'_, Result<Step, tlv::ErrorContainer>> {
         async {
-            let aggregated_body = hyper::body::aggregate(body)
+            let body_bytes = hyper::body::to_bytes(body)
                 .await
                 .map_err(|_| tlv::ErrorContainer::new(StepNumber::Unknown as u8, tlv::Error::Unknown))?;
 
-            debug!("received body: {:?}", aggregated_body.chunk());
+            debug!("received body: {:?}", &body_bytes[..]);
 
-            let mut decoded = tlv::decode(aggregated_body.chunk());
+            let mut decoded = tlv::decode(&body_bytes[..]);
             match decoded.get(&(Type::State as u8)) {
                 Some(method) => match method[0] {
                     x if x == StepNumber::SrpStartRequest as u8 => Ok(Step::Start),
