@@ -9,6 +9,8 @@ the issue number ([issues.md](issues.md), section 9).
 - **One small change per branch.** `<type>/<kebab-case>`, never a commit on `main`. Format check and tests pass, the
   branch is pushed and a pull request opened before the next change starts.
 - **The owner decides when to merge.** A passing check is not approval.
+- **GitHub runs the tests.** Before a push, format the code; a `cargo check` is enough to catch compile errors. Do not
+  wait for local test or clippy runs: push and let the `check` job judge. Write the test with the change anyway.
 - **Conventional Commits, squash merges only.** The pull request title and description become the commit on `main`.
   Merged branches are deleted. History from before the convention stays as it is.
 - **`main` is protected** (decided 2026-12-24, #20), for administrators too. A change needs a pull request whose `check`
