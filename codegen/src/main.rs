@@ -1,4 +1,13 @@
-use handlebars::{Context, Handlebars, Helper, Output, RenderContext, RenderError, Renderable};
+use handlebars::{
+    Context,
+    Handlebars,
+    Helper,
+    HelperResult,
+    Output,
+    RenderContext,
+    RenderErrorReason,
+    Renderable,
+};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::{
@@ -208,12 +217,12 @@ impl From<SystemMetadata> for RenderMetadata {
 }
 
 fn if_eq_helper<'reg, 'rc>(
-    h: &Helper<'reg, 'rc>,
-    r: &'reg Handlebars,
-    c: &Context,
-    rc: &mut RenderContext<'reg>,
+    h: &Helper<'rc>,
+    r: &'reg Handlebars<'reg>,
+    c: &'rc Context,
+    rc: &mut RenderContext<'reg, 'rc>,
     out: &mut dyn Output,
-) -> Result<(), RenderError> {
+) -> HelperResult {
     let first = h.param(0).unwrap().value();
     let second = h.param(1).unwrap().value();
     let tmpl = if first == second { h.template() } else { h.inverse() };
@@ -229,7 +238,7 @@ fn trim_helper(
     _: &Context,
     _: &mut RenderContext,
     out: &mut dyn Output,
-) -> Result<(), RenderError> {
+) -> HelperResult {
     let param = h.param(0).unwrap().value();
     if let Some(s) = param.as_str() {
         let trim = s.replace(" ", "").replace(".", "_");
@@ -244,7 +253,7 @@ fn file_name_helper(
     _: &Context,
     _: &mut RenderContext,
     out: &mut dyn Output,
-) -> Result<(), RenderError> {
+) -> HelperResult {
     let param = h.param(0).unwrap().value();
     if let Some(s) = param.as_str() {
         let name = s.replace(" ", "_").replace(".", "_").to_lowercase();
@@ -259,7 +268,7 @@ fn type_helper(
     _: &Context,
     _: &mut RenderContext,
     out: &mut dyn Output,
-) -> Result<(), RenderError> {
+) -> HelperResult {
     let param = h.param(0).unwrap().value();
     if let Some(s) = param.as_str() {
         match s {
@@ -297,7 +306,7 @@ fn type_helper(
                 out.write("Vec<u8>")?;
             },
             _ => {
-                return Err(RenderError::new("Unknown Characteristic format"));
+                return Err(RenderErrorReason::Other("Unknown Characteristic format".into()).into());
             },
         }
     }
@@ -310,7 +319,7 @@ fn format_helper(
     _: &Context,
     _: &mut RenderContext,
     out: &mut dyn Output,
-) -> Result<(), RenderError> {
+) -> HelperResult {
     let param = h.param(0).unwrap().value();
     if let Some(s) = param.as_str() {
         match s {
@@ -348,7 +357,7 @@ fn format_helper(
                 out.write("Format::Data")?;
             },
             _ => {
-                return Err(RenderError::new("Unknown Characteristic format"));
+                return Err(RenderErrorReason::Other("Unknown Characteristic format".into()).into());
             },
         }
     }
@@ -361,7 +370,7 @@ fn unit_helper(
     _: &Context,
     _: &mut RenderContext,
     out: &mut dyn Output,
-) -> Result<(), RenderError> {
+) -> HelperResult {
     let param = h.param(0).unwrap().value();
     if let Some(s) = param.as_str() {
         match s {
@@ -391,7 +400,7 @@ fn unit_helper(
                 out.write("Unit::MicrogramsPerCubicMeter")?;
             },
             _ => {
-                return Err(RenderError::new("Unknown Characteristic unit"));
+                return Err(RenderErrorReason::Other("Unknown Characteristic unit".into()).into());
             },
         }
     }
@@ -404,7 +413,7 @@ fn category_helper(
     _: &Context,
     _: &mut RenderContext,
     out: &mut dyn Output,
-) -> Result<(), RenderError> {
+) -> HelperResult {
     let param = h.param(0).unwrap().value().as_str().unwrap();
 
     match param.to_lowercase().as_str() {
@@ -471,7 +480,7 @@ fn uuid_helper(
     _: &Context,
     _: &mut RenderContext,
     out: &mut dyn Output,
-) -> Result<(), RenderError> {
+) -> HelperResult {
     let param = h.param(0).unwrap().value();
     if let Some(s) = param.as_str() {
         out.write(&shorten_uuid(&s))?;
@@ -485,7 +494,7 @@ fn in_values_helper(
     _: &Context,
     _: &mut RenderContext,
     out: &mut dyn Output,
-) -> Result<(), RenderError> {
+) -> HelperResult {
     let param = h.param(0).unwrap().value().as_object().unwrap();
     let mut values = param
         .into_iter()
@@ -509,7 +518,7 @@ fn out_values_helper(
     _: &Context,
     _: &mut RenderContext,
     out: &mut dyn Output,
-) -> Result<(), RenderError> {
+) -> HelperResult {
     let param = h.param(0).unwrap().value().as_object().unwrap();
     let mut values = param
         .into_iter()
@@ -533,7 +542,7 @@ fn in_values_enum_helper(
     _: &Context,
     _: &mut RenderContext,
     out: &mut dyn Output,
-) -> Result<(), RenderError> {
+) -> HelperResult {
     let param = h.param(0).unwrap().value().as_object().unwrap();
     let mut values = param
         .into_iter()
@@ -573,7 +582,7 @@ fn out_values_enum_helper(
     _: &Context,
     _: &mut RenderContext,
     out: &mut dyn Output,
-) -> Result<(), RenderError> {
+) -> HelperResult {
     let param = h.param(0).unwrap().value().as_object().unwrap();
     let mut values = param
         .into_iter()
@@ -613,7 +622,7 @@ fn perms_helper(
     _: &Context,
     _: &mut RenderContext,
     out: &mut dyn Output,
-) -> Result<(), RenderError> {
+) -> HelperResult {
     let perms = vec![
         (1 << 0, "\n\t\t\t\tPerm::Events,".to_string()),
         (1 << 1, "\n\t\t\t\tPerm::PairedRead,".to_string()),
@@ -645,7 +654,7 @@ fn float_helper(
     _: &Context,
     _: &mut RenderContext,
     out: &mut dyn Output,
-) -> Result<(), RenderError> {
+) -> HelperResult {
     let format = h.param(0).unwrap().value().as_str().unwrap();
     if format == "float" {
         out.write(" as f32")?;
@@ -659,7 +668,7 @@ fn array_length_helper(
     _: &Context,
     _: &mut RenderContext,
     out: &mut dyn Output,
-) -> Result<(), RenderError> {
+) -> HelperResult {
     let array = h.param(0).unwrap().value().as_array().unwrap();
     out.write(&format!("{}", array.len()))?;
     Ok(())
@@ -673,7 +682,7 @@ fn snake_case_helper(
     _: &Context,
     _: &mut RenderContext,
     out: &mut dyn Output,
-) -> Result<(), RenderError> {
+) -> HelperResult {
     let param = h.param(0).unwrap().value().as_str().unwrap();
     let name = param
         .replace(" ", "_")
@@ -690,7 +699,7 @@ fn pascal_case_helper(
     _: &Context,
     _: &mut RenderContext,
     out: &mut dyn Output,
-) -> Result<(), RenderError> {
+) -> HelperResult {
     let param = h.param(0).unwrap().value().as_str().unwrap().to_owned();
     let param = param.replace("-", " ");
     let name = param
@@ -747,7 +756,7 @@ impl ToString for HapType {
     fn to_string(&self) -> String {
         match self {
             HapType::Unknown => \"unknown\".into(),
-            HapType::Custom(uuid) => uuid.to_hyphenated().to_string(),
+            HapType::Custom(uuid) => uuid.hyphenated().to_string(),
 {{#each sorted_characteristics as |c|}}\
 \t\t\tHapType::{{pascal_case c.DefaultDescription}} => \"{{uuid c.ShortUUID}}\".into(),
 {{/each}}\
@@ -980,7 +989,7 @@ impl AsyncCharacteristicCallbacks<{{type characteristic.Format}}> for {{pascal_c
 ";
 
 static CHARACTERISTIC_MOD: &'static str = "// this file is auto-generated by hap-codegen
-{{#each characteristics as |c|}}\n/// {{c.name}} characteristic definition.\npub mod {{c.file_name}};{{/each}}
+\n{{#each characteristics as |c|}}/// {{c.name}} characteristic definition.\npub mod {{c.file_name}};\n{{/each}}
 ";
 
 static SERVICE: &'static str = "// this file is auto-generated by hap-codegen\n
@@ -1017,7 +1026,7 @@ pub struct {{pascal_case service.DefaultDescription}}Service {
 {{#each required_characteristics as |r|}}\
 \t/// {{r.DefaultDescription}} characteristic (required).
 \tpub {{snake_case r.DefaultDescription}}: {{pascal_case r.DefaultDescription}}Characteristic,
-{{/each}}\
+{{/each}}\n\
 \n{{#each optional_characteristics as |o|}}\
 \t/// {{o.DefaultDescription}} characteristic (optional).
 \tpub {{snake_case o.DefaultDescription}}: Option<{{pascal_case o.DefaultDescription}}Characteristic>,
@@ -1146,7 +1155,7 @@ impl Serialize for {{pascal_case service.DefaultDescription}}Service {
 ";
 
 static SERVICE_MOD: &'static str = "// this file is auto-generated by hap-codegen
-{{#each services as |s|}}\n/// {{s.name}} service definition.\npub mod {{s.file_name}};{{/each}}
+\n{{#each services as |s|}}/// {{s.name}} service definition.\npub mod {{s.file_name}};\n{{/each}}
 ";
 
 static ACCESSORY: &'static str = "// this file is auto-generated by hap-codegen\n
@@ -1240,7 +1249,7 @@ impl Serialize for {{pascal_case service.DefaultDescription}}Accessory {
 ";
 
 static ACCESSORY_MOD: &'static str = "// this file is auto-generated by hap-codegen
-{{#each accessories as |a|}}\n/// {{a.name}} accessory definition.\npub mod {{a.file_name}};{{/each}}
+\n{{#each accessories as |a|}}/// {{a.name}} accessory definition.\npub mod {{a.file_name}};\n{{/each}}
 ";
 
 static EXAMPLE: &'static str = "\
