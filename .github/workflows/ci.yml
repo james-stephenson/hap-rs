@@ -1,6 +1,6 @@
 name: CI
 
-# One Linux job: formatting, then build and test on stable. It runs on pull requests only, because main is changed
+# One Linux job on current stable Rust: formatting, then build and test. It runs on pull requests only, because main is changed
 # by squash-merging a pull request that has already passed. Run it by hand from the Actions tab if needed.
 on:
   pull_request:
@@ -20,8 +20,8 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
-      # The runner already has stable Rust. rustfmt.toml uses unstable options, which need nightly rustfmt.
-      - run: rustup toolchain install nightly --profile minimal --component rustfmt
-      - run: cargo +nightly fmt --all -- --check
+      # The runner's stable can lag a release, so update to the current one.
+      - run: rustup update stable --no-self-update && rustup component add rustfmt
+      - run: cargo fmt --all -- --check
       # Builds the library, examples and hap-codegen, and runs unit and doc tests.
       - run: cargo test --workspace

@@ -1,10 +1,7 @@
 use tokio;
 
 use hap::{
-    Config,
-    MacAddress,
-    Pin,
-    Result,
+    Config, MacAddress, Pin, Result,
     accessory::{AccessoryCategory, AccessoryInformation, air_quality_sensor::AirQualitySensorAccessory},
     server::{IpServer, Server},
     storage::{FileStorage, Storage},
@@ -12,10 +9,13 @@ use hap::{
 
 #[tokio::main]
 async fn main() -> Result<()> {
-    let air_quality_sensor = AirQualitySensorAccessory::new(1, AccessoryInformation {
-        name: "Acme Air Quality Sensor".into(),
-        ..Default::default()
-    })?;
+    let air_quality_sensor = AirQualitySensorAccessory::new(
+        1,
+        AccessoryInformation {
+            name: "Acme Air Quality Sensor".into(),
+            ..Default::default()
+        },
+    )?;
 
     let mut storage = FileStorage::current_dir().await?;
 

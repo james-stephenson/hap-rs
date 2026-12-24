@@ -36,14 +36,14 @@ becomes the commit on `main` and the description its body. Fill in every section
 CI runs the same two commands on Linux. Before opening one:
 
 ```sh
-cargo +nightly fmt --all -- --check   # rustfmt.toml uses unstable options
+cargo fmt --all -- --check
 cargo test --workspace
 ```
 
 ## Generated code
 
 `src/*/generated/`, `src/hap_type.rs`, `src/accessory/category.rs` and most of `examples/` come from
-`cargo run -p hap-codegen`, which needs nightly rustfmt. Change the templates in `codegen/src/main.rs` rather than
+`cargo run -p hap-codegen`. Change the templates in `codegen/src/main.rs` rather than
 the generated files.
 
 ## Syncing from upstream

@@ -31,5 +31,5 @@ the `conventional` check fails on an empty one. `git action=pr` in homebase-rs f
 ## Checklist
 
 - [ ] Branch name, title and every commit follow Conventional Commits
-- [ ] `cargo test --workspace` and `cargo +nightly fmt --all -- --check` pass locally
+- [ ] `cargo test --workspace` and `cargo fmt --all -- --check` pass locally
 - [ ] README updated where behavior changed

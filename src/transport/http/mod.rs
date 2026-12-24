@@ -1,15 +1,11 @@
 use hyper::{
-    Body,
-    Response,
-    StatusCode,
+    Body, Response, StatusCode,
     header::{CONTENT_LENGTH, CONTENT_TYPE},
 };
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    Error,
-    HapType,
-    Result,
+    Error, HapType, Result,
     characteristic::{Format, Perm, Unit},
 };
 

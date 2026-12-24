@@ -1,10 +1,7 @@
 use tokio;
 
 use hap::{
-    Config,
-    MacAddress,
-    Pin,
-    Result,
+    Config, MacAddress, Pin, Result,
     accessory::{AccessoryCategory, AccessoryInformation, window_covering::WindowCoveringAccessory},
     server::{IpServer, Server},
     storage::{FileStorage, Storage},
@@ -12,10 +9,13 @@ use hap::{
 
 #[tokio::main]
 async fn main() -> Result<()> {
-    let window_covering = WindowCoveringAccessory::new(1, AccessoryInformation {
-        name: "Acme Window Covering".into(),
-        ..Default::default()
-    })?;
+    let window_covering = WindowCoveringAccessory::new(
+        1,
+        AccessoryInformation {
+            name: "Acme Window Covering".into(),
+            ..Default::default()
+        },
+    )?;
 
     let mut storage = FileStorage::current_dir().await?;
 

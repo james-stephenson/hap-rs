@@ -1,10 +1,7 @@
 use tokio;
 
 use hap::{
-    Config,
-    MacAddress,
-    Pin,
-    Result,
+    Config, MacAddress, Pin, Result,
     accessory::{AccessoryCategory, AccessoryInformation, leak_sensor::LeakSensorAccessory},
     server::{IpServer, Server},
     storage::{FileStorage, Storage},
@@ -12,10 +9,13 @@ use hap::{
 
 #[tokio::main]
 async fn main() -> Result<()> {
-    let leak_sensor = LeakSensorAccessory::new(1, AccessoryInformation {
-        name: "Acme Leak Sensor".into(),
-        ..Default::default()
-    })?;
+    let leak_sensor = LeakSensorAccessory::new(
+        1,
+        AccessoryInformation {
+            name: "Acme Leak Sensor".into(),
+            ..Default::default()
+        },
+    )?;
 
     let mut storage = FileStorage::current_dir().await?;
 

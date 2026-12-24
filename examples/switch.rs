@@ -1,10 +1,7 @@
 use tokio;
 
 use hap::{
-    Config,
-    MacAddress,
-    Pin,
-    Result,
+    Config, MacAddress, Pin, Result,
     accessory::{AccessoryCategory, AccessoryInformation, switch::SwitchAccessory},
     server::{IpServer, Server},
     storage::{FileStorage, Storage},
@@ -12,10 +9,13 @@ use hap::{
 
 #[tokio::main]
 async fn main() -> Result<()> {
-    let switch = SwitchAccessory::new(1, AccessoryInformation {
-        name: "Acme Switch".into(),
-        ..Default::default()
-    })?;
+    let switch = SwitchAccessory::new(
+        1,
+        AccessoryInformation {
+            name: "Acme Switch".into(),
+            ..Default::default()
+        },
+    )?;
 
     let mut storage = FileStorage::current_dir().await?;
 
