@@ -184,7 +184,7 @@ The pinned issue `Status: the order of work` is the plan, written for a person w
 - **Waiting on you.** What the owner has to do, and what it holds up. The section is there when it is empty.
 - **Nothing else.** How to work is in this file and in `CONTRIBUTING.md`.
 
-Whoever starts an item marks it, and whoever merges it ticks it. Ticked items stay until their phase is done. The checker reports a box that disagrees with its issue, a changed title and an open issue that is missing.
+Whoever starts an item marks it, and whoever merges it ticks it. Ticked items stay until their phase is done. The checker reports a box that disagrees with its issue, a changed title and an open issue that is missing. Every pull request shows that report as a warning, which blocks nothing: bring the plan up to date when you see it.
 
 ### Decisions
 

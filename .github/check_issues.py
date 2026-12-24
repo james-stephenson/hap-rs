@@ -5,7 +5,8 @@
                                                             and decisions that were closed but not recorded
   check_issues.py --draft FILE --title TITLE --labels A,B   a body that is not filed yet
   check_issues.py --template TYPE                           print an empty body
-  check_issues.py --pull-request                            the issues named by the description in $BODY
+  check_issues.py --pull-request                            the issues named by the description in $BODY, and a
+                                                            warning when the status issue is out of date
   check_issues.py --self-test
 
 Exit code: 0 when everything passes, 1 when something does not, 2 when the check could not run.
@@ -230,6 +231,23 @@ def check_status(title, body, issues):
     return problems
 
 
+def plan_warning(number, problems):
+    """One annotation for a pull request, or None. A line break in an annotation is written %0A."""
+    if not problems:
+        return None
+    lines = [f"The plan in #{number} is out of date. This does not block the pull request."] + [f"- {p}" for p in problems]
+    return "::warning title=Status issue::" + "%0A".join(x.replace("%", "%25").replace("\n", " ") for x in lines)
+
+
+def warn_about_plan():
+    """Print a warning when the status issue is out of date. A pull request never fails for it, also not on an error."""
+    try:
+        for i in gh_json("issue", "list", "--state", "open", "--label", "status", "--json", "number,title,body"):
+            print(plan_warning(i["number"], check_status(i["title"], i["body"], all_issues())) or f"plan #{i['number']} ok")
+    except Exception as error:
+        print(f"::notice title=Status issue::the plan could not be checked: {type(error).__name__}")
+
+
 def all_issues():
     got = gh_json("issue", "list", "--state", "all", "--limit", "2000", "--json", "number,title,state,labels,milestone")
     return {i["number"]: {"title": i["title"], "state": i["state"], "labels": [x["name"] for x in i["labels"]],
@@ -376,7 +394,11 @@ def self_test(required):
         if not (got == [] if expect is None else len(got) == 1 and expect in got[0]):
             failed += 1
             print(f"FAIL {name}: {got}")
-    total = len(cases) + len(texts) + len(gates) + len(boards) + 6
+    warning = plan_warning(7, ["#1 is closed, 100% done", "#2 is open"]) or ""
+    if plan_warning(7, []) is not None or "\n" in warning or not warning.endswith("%0A- #1 is closed, 100%25 done%0A- #2 is open"):
+        failed += 1
+        print(f"FAIL the warning about the plan: {warning}")
+    total = len(cases) + len(texts) + len(gates) + len(boards) + 7
     print(f"{total - failed} of {total} passed")
     return failed == 0
 
@@ -395,7 +417,9 @@ def main():
     if a.self_test:
         return 0 if self_test(required) else 1
     if a.pull_request:
-        return 0 if check_pull_request(os.environ.get("BODY"), required) else 1
+        ok = check_pull_request(os.environ.get("BODY"), required)
+        warn_about_plan()
+        return 0 if ok else 1
     if a.template:
         accept = "- [ ] "
         if a.template == "decision":
