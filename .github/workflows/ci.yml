@@ -1,27 +1,84 @@
 name: CI
 
-# One Linux job on current stable Rust: formatting, then build and test. It runs on pull requests only, because main is changed
-# by squash-merging a pull request that has already passed. Run it by hand from the Actions tab if needed.
+# One Linux job on current stable Rust: format and tests. Clippy joins it when its warnings are cleared (#19), and
+# --locked when Cargo.lock is committed (#18). The rest follows the rust-template repository.
+#
+# - A pull request that changes only documentation or checks skips the Rust steps; the job still reports success, so it
+#   can be a required check.
+# - A pull request can read the cache of main but not that of another pull request. So the cache is saved on main only,
+#   and main is built only when a manifest changes. The code itself passed on its pull request.
+# - The weekly run refreshes the cache for a new stable Rust, and finds a main that no longer passes.
 on:
   pull_request:
+  push:
+    branches: [main]
+    paths: ["**/Cargo.toml", .github/workflows/ci.yml]
+  schedule:
+    - cron: "41 6 * * 1" # Mondays, 06:41 UTC
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
+
+env:
+  CARGO_INCREMENTAL: 0
+  CARGO_PROFILE_DEV_DEBUG: 0 # faster to build and link; backtraces keep function names
+  CARGO_TERM_COLOR: always
 
 jobs:
   check:
-    name: check
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: repo
     steps:
-      - uses: actions/checkout@v7
+      # A plain clone works for SHA-1 and SHA-256 repositories; actions/checkout fails for SHA-256. The token goes in a
+      # one-off header, so it is never stored in the clone's config.
+      - name: Check out
+        working-directory: .
+        env:
+          TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          auth="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 | tr -d '\n')"
+          git -c http.extraheader="$auth" clone --quiet --no-checkout "https://github.com/$REPO.git" repo
+          if ! git -C repo cat-file -e "$HEAD^{commit}" 2>/dev/null; then
+            git -C repo -c http.extraheader="$auth" fetch --quiet origin "$HEAD"
+          fi
+          git -C repo checkout --quiet --detach "$HEAD"
+      - name: What changed
+        id: changed
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          code=true
+          if [ -n "$BASE" ]; then
+            files="$(git diff --name-only "$BASE...HEAD")"
+            standards='^(docs/|\.githooks/|\.github/|commitlint\.config\.mjs$|[^/]*\.md$)'
+            echo "$files" | grep -vE "$standards" | grep -q . || code=false
+            echo "$files" | grep -qxF '.github/workflows/ci.yml' && code=true
+          fi
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          echo "Rust steps: $code"
       # The runner's stable can lag a release, so update to the current one.
-      - run: rustup update stable --no-self-update && rustup component add rustfmt
-      - run: cargo fmt --all -- --check
+      - name: Current stable Rust
+        if: steps.changed.outputs.code == 'true'
+        run: rustup update stable --no-self-update && rustup component add rustfmt && rustc --version
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        if: steps.changed.outputs.code == 'true'
+        with:
+          workspaces: repo
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - name: Format
+        if: steps.changed.outputs.code == 'true'
+        run: cargo fmt --all -- --check
       # Builds the library, examples and hap-codegen, and runs unit and doc tests.
-      - run: cargo test --workspace
+      - name: Test
+        if: steps.changed.outputs.code == 'true'
+        run: cargo test --workspace
