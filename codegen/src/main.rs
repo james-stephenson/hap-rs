@@ -1,13 +1,4 @@
-use handlebars::{
-    Context,
-    Handlebars,
-    Helper,
-    HelperResult,
-    Output,
-    RenderContext,
-    RenderErrorReason,
-    Renderable,
-};
+use handlebars::{Context, Handlebars, Helper, HelperResult, Output, RenderContext, RenderErrorReason, Renderable};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::{
@@ -232,13 +223,7 @@ fn if_eq_helper<'reg, 'rc>(
     }
 }
 
-fn trim_helper(
-    h: &Helper,
-    _: &Handlebars,
-    _: &Context,
-    _: &mut RenderContext,
-    out: &mut dyn Output,
-) -> HelperResult {
+fn trim_helper(h: &Helper, _: &Handlebars, _: &Context, _: &mut RenderContext, out: &mut dyn Output) -> HelperResult {
     let param = h.param(0).unwrap().value();
     if let Some(s) = param.as_str() {
         let trim = s.replace(" ", "").replace(".", "_");
@@ -262,13 +247,7 @@ fn file_name_helper(
     Ok(())
 }
 
-fn type_helper(
-    h: &Helper,
-    _: &Handlebars,
-    _: &Context,
-    _: &mut RenderContext,
-    out: &mut dyn Output,
-) -> HelperResult {
+fn type_helper(h: &Helper, _: &Handlebars, _: &Context, _: &mut RenderContext, out: &mut dyn Output) -> HelperResult {
     let param = h.param(0).unwrap().value();
     if let Some(s) = param.as_str() {
         match s {
@@ -313,13 +292,7 @@ fn type_helper(
     Ok(())
 }
 
-fn format_helper(
-    h: &Helper,
-    _: &Handlebars,
-    _: &Context,
-    _: &mut RenderContext,
-    out: &mut dyn Output,
-) -> HelperResult {
+fn format_helper(h: &Helper, _: &Handlebars, _: &Context, _: &mut RenderContext, out: &mut dyn Output) -> HelperResult {
     let param = h.param(0).unwrap().value();
     if let Some(s) = param.as_str() {
         match s {
@@ -364,13 +337,7 @@ fn format_helper(
     Ok(())
 }
 
-fn unit_helper(
-    h: &Helper,
-    _: &Handlebars,
-    _: &Context,
-    _: &mut RenderContext,
-    out: &mut dyn Output,
-) -> HelperResult {
+fn unit_helper(h: &Helper, _: &Handlebars, _: &Context, _: &mut RenderContext, out: &mut dyn Output) -> HelperResult {
     let param = h.param(0).unwrap().value();
     if let Some(s) = param.as_str() {
         match s {
@@ -474,13 +441,7 @@ fn category_helper(
     Ok(())
 }
 
-fn uuid_helper(
-    h: &Helper,
-    _: &Handlebars,
-    _: &Context,
-    _: &mut RenderContext,
-    out: &mut dyn Output,
-) -> HelperResult {
+fn uuid_helper(h: &Helper, _: &Handlebars, _: &Context, _: &mut RenderContext, out: &mut dyn Output) -> HelperResult {
     let param = h.param(0).unwrap().value();
     if let Some(s) = param.as_str() {
         out.write(&shorten_uuid(&s))?;
@@ -616,13 +577,7 @@ fn out_values_enum_helper(
     Ok(())
 }
 
-fn perms_helper(
-    h: &Helper,
-    _: &Handlebars,
-    _: &Context,
-    _: &mut RenderContext,
-    out: &mut dyn Output,
-) -> HelperResult {
+fn perms_helper(h: &Helper, _: &Handlebars, _: &Context, _: &mut RenderContext, out: &mut dyn Output) -> HelperResult {
     let perms = vec![
         (1 << 0, "\n\t\t\t\tPerm::Events,".to_string()),
         (1 << 1, "\n\t\t\t\tPerm::PairedRead,".to_string()),
@@ -648,13 +603,7 @@ fn perms_helper(
     Ok(())
 }
 
-fn float_helper(
-    h: &Helper,
-    _: &Handlebars,
-    _: &Context,
-    _: &mut RenderContext,
-    out: &mut dyn Output,
-) -> HelperResult {
+fn float_helper(h: &Helper, _: &Handlebars, _: &Context, _: &mut RenderContext, out: &mut dyn Output) -> HelperResult {
     let format = h.param(0).unwrap().value().as_str().unwrap();
     if format == "float" {
         out.write(" as f32")?;
