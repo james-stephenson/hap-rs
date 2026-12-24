@@ -147,11 +147,22 @@ Rules for the whole body:
 
 ### The status issue
 
-The pinned issue `Status: the order of work` is the plan, written for a person who has one minute. It answers what the goal is, what is being worked on, what comes next and what is needed from the owner. It has this layout:
+The pinned issue `Status: the order of work` is the plan, written for a person who has one minute. It answers what the goal is, what is being worked on, what is needed from the owner, and what comes next. It has this layout:
 
 ```markdown
 **Goal:** a HomeKit server that is safe to run and proven with real Apple devices.
 **Working on:** #27
+
+## Needs you
+### Decisions
+- [ ] #20 Should main require the CI checks?
+  - **Recommended:** yes, because it costs nothing and stops a merge with a failing check.
+  - **If you do not answer:** nothing changes.
+
+[Open decisions in every repository](https://github.com/issues?q=is%3Aopen+is%3Aissue+label%3Adecision+user%3Ajames-stephenson)
+
+### To do
+- #13: pair an iPhone with the example. Phase 4 waits for it.
 
 ## The plan
 | Phase | When it is done | State |
@@ -172,16 +183,20 @@ The pinned issue `Status: the order of work` is the plan, written for a person w
 - [ ] #13 Pair a real Apple device with the lightbulb example
   - Needs the owner and an iPhone.
 
-## Waiting on you
-- Nothing now.
+## Later
+<details><summary>Phase 6: housekeeping</summary>
+
+- [ ] #18 Commit Cargo.lock
+
+</details>
 ```
 
 - **Order.** Top to bottom is the order of work. The first box without a tick is what happens next.
 - **Boxes.** Every item is a checkbox with the number and the exact title, and a bug has its severity. A note goes on an indented line below it. The item being worked on is bold and ends with `, in progress`; when nothing is, "Working on" says what the work waits for.
 - **Groups.** Items are grouped under `###` headings by the outcome they lead to.
-- **Depth.** Only the current and the next phase are listed item by item. Later phases are rows in the plan; when their order is already decided, they may be listed under `## Later`, folded with `<details>`. Every open issue of a phase that is listed must appear, so nothing is forgotten.
+- **Later.** Each later phase is a folded list with the name of the milestone, in the order it will be worked, and `Backlog` comes last. Every open issue is in Now, Next or Later, so nothing is forgotten.
 - **Plan.** One row for each milestone with open issues, except `Backlog`, under the name of the milestone. One row is **Now**.
-- **Waiting on you.** What the owner has to do, and what it holds up. The section is there when it is empty.
+- **Needs you.** It comes before the plan. **Decisions** lists every open `decision` with the recommendation and with what happens without an answer, each in one line; the owner answers with a comment on the issue. A decision that was answered but is not recorded yet says **Answered**, and a closed one is removed. **To do** is what only the owner can do, and what waits for it. A part with nothing in it says "None".
 - **Nothing else.** How to work is in this file and in `CONTRIBUTING.md`.
 
 Whoever starts an item marks it, and whoever merges it ticks it. Ticked items stay until their phase is done. The checker reports a box that disagrees with its issue, a changed title and an open issue that is missing. Every pull request shows that report as a warning, which blocks nothing: bring the plan up to date when you see it.

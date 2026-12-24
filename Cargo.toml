@@ -48,7 +48,7 @@ sha2 = "0.10"
 signature = "2.2"
 srp = "0.6"
 thiserror = "2.0"
-tokio = "1.48"
+tokio = { version = "1.48", features = ["net", "time"] }
 url = "2.5"
 uuid = { version = "1.18", features = ["v4", "serde"] }
 x25519-dalek = "2"
@@ -56,7 +56,13 @@ x25519-dalek = "2"
 [dev-dependencies]
 env_logger = "0.11"
 serde = { version = "1.0", features = ["derive"] }
+socket2 = "0.6"
 tokio = { version = "1.48", features = ["rt-multi-thread", "time", "macros"] }
 
 [workspace]
 members = ["codegen"]
+
+# No debug info in development and test builds: a cold test build links 45 examples, and takes about 30% less time
+# and disk space without it. CARGO_PROFILE_DEV_DEBUG=2 brings it back for one command.
+[profile.dev]
+debug = false

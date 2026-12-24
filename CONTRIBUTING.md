@@ -40,6 +40,9 @@ cargo fmt --all -- --check
 cargo test --workspace
 ```
 
+Development and test builds carry no debug info, so backtraces have no line numbers. For a command that needs them,
+set `CARGO_PROFILE_DEV_DEBUG=2`.
+
 ## Generated code
 
 `src/*/generated/`, `src/hap_type.rs`, `src/accessory/category.rs` and most of `examples/` come from

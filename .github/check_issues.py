@@ -181,7 +181,7 @@ def check_status(title, body, issues):
             problems.append(f"has no line `**{line}:**`")
     parts = sections(body)
     names = [n for n, _ in parts]
-    for want in ("The plan", "Now", "Waiting on you"):
+    for want in ("Needs you", "The plan", "Now"):
         if not any(n == want or n.startswith(want + ":") for n in names):
             problems.append(f"missing section `## {want}`")
     plan = dict(parts).get("The plan", "")
@@ -197,8 +197,10 @@ def check_status(title, body, issues):
     for line in work.split("\n"):
         box = BOX.match(line)
         if not box:
-            if re.match(r"(?:[-*]|\d+\.) (?:\*\*)?#\d", line):
+            plain = re.match(r"(?:[-*]|\d+\.) (?:\*\*)?#(\d+)", line)
+            if plain:
                 problems.append(f"`{line.strip()[:40]}` is not a checkbox")
+                seen.append(int(plain.group(1)))
             continue
         text = box.group(2).replace("**", "").strip()
         text = text[: -len(", in progress")] if text.endswith(", in progress") else text
@@ -222,12 +224,42 @@ def check_status(title, body, issues):
     for n in MENTION.findall((re.search(r"^\*\*Working on:\*\*(.*)$", body, re.M) or [None, ""])[1]):
         if int(n) not in live:
             problems.append(f"Working on names #{n}, which is not open")
-    phases = {issues[n]["milestone"] for n in seen if n in issues}
-    mentioned = {int(n) for n in MENTION.findall(body)}
-    for n in sorted(set(live) - mentioned):
-        name = live[n]["milestone"]
-        if name in phases and not (name or "Backlog").startswith("Backlog"):
-            problems.append(f"#{n} is open in `{name}`, but it is not listed")
+    for n in sorted(set(live) - set(seen)):
+        if "decision" not in live[n]["labels"]:
+            problems.append(f"#{n} is open in `{live[n]['milestone'] or 'no milestone'}`, but it is not in Now, Next or Later")
+    later = dict(parts).get("Later", "")
+    if re.search(r"^- \[", re.sub(r"<details>.*?</details>", "", later, flags=re.S), re.M):
+        problems.append("a list under Later is not folded with `<details>`")
+    return problems + check_needs_you(parts, live)
+
+
+def check_needs_you(parts, live):
+    """The section for the owner: before the plan, with every open decision and nothing that is settled."""
+    names = [n for n, _ in parts]
+    if "Needs you" not in names:
+        return []
+    problems = []
+    if "The plan" in names and names.index("Needs you") > names.index("The plan"):
+        problems.append("`## Needs you` comes before `## The plan`")
+    text = dict(parts)["Needs you"]
+    for want in ("Decisions", "To do"):
+        if not re.search(rf"^### {want}\n+\S", text, re.M):
+            problems.append(f"`## Needs you` has no `### {want}`, or it is empty; write None")
+    found = re.search(r"^### Decisions\n(.*?)(?=^### |\Z)", text, re.M | re.S)
+    listed = {}
+    for item in re.split(r"^(?=- \[)", found.group(1) if found else "", flags=re.M):
+        box = re.match(r"- \[[ xX]\] (?:\*\*)?#(\d+)\b", item)
+        if box:
+            listed[int(box.group(1))] = item
+    for n, item in listed.items():
+        if n not in live or "decision" not in live[n]["labels"]:
+            problems.append(f"#{n} under Decisions is not an open decision")
+        elif not item.split("\n")[0].endswith(f"#{n} {live[n]['title']}"):
+            problems.append(f"#{n} should read `#{n} {live[n]['title']}`")
+        elif "**Answered" not in item and not ("**Recommended:**" in item and "**If you do not answer:**" in item):
+            problems.append(f"#{n} needs the lines **Recommended:** and **If you do not answer:**")
+    for n in sorted(n for n, i in live.items() if "decision" in i["labels"] and n not in listed):
+        problems.append(f"#{n} is an open decision, but it is not under Decisions")
     return problems
 
 
@@ -369,11 +401,15 @@ def self_test(required):
         2: {"title": "Add it", "state": "OPEN", "labels": ["feature"], "milestone": "Phase 1: a"},
         3: {"title": "Later", "state": "OPEN", "labels": ["task"], "milestone": "Phase 2: b"},
         4: {"title": "Some day", "state": "OPEN", "labels": ["task"], "milestone": "Backlog"},
+        5: {"title": "Should it?", "state": "OPEN", "labels": ["decision"], "milestone": "Backlog"},
         9: {"title": STATUS_TITLE, "state": "OPEN", "labels": ["status"], "milestone": None},
     }
-    plan = ("**Goal:** x.\n**Working on:** #2\n\n## The plan\n| Phase | When it is done | State |\n| --- | --- | --- |\n"
+    plan = ("**Goal:** x.\n**Working on:** #2\n\n## Needs you\n### Decisions\n"
+            "- [ ] #5 Should it?\n  - **Recommended:** yes.\n  - **If you do not answer:** no.\n\n### To do\n- None\n\n"
+            "## The plan\n| Phase | When it is done | State |\n| --- | --- | --- |\n"
             "| Phase 1: a | x | **Now** |\n| Phase 2: b | y | Next |\n\n## Now: a\n### First\n- [x] #1 It fails (P1)\n"
-            "- [ ] **#2 Add it**, in progress\n  - Needs o/r#7.\n\n## Waiting on you\n- Nothing now.\n")
+            "- [ ] **#2 Add it**, in progress\n  - Needs o/r#7.\n\n## Later\n<details><summary>Phase 2: b</summary>\n\n"
+            "- [ ] #3 Later\n- [ ] #4 Some day\n\n</details>\n")
     boards = [
         ("a good status issue", plan, None),
         ("a box that was not ticked", plan.replace("[x] #1", "[ ] #1"), "is closed"),
@@ -382,11 +418,18 @@ def self_test(required):
         ("a bug without its severity", plan.replace(" (P1)", ""), "should read"),
         ("a bare number", plan.replace("**#2 Add it**, in progress", "#2"), "should read"),
         ("a numbered list", plan.replace("- [ ] **#2 Add it**, in progress", "1. #2"), "not a checkbox"),
-        ("an open issue left out", plan.replace("- [ ] **#2 Add it**, in progress\n", "").replace("#2\n", "none\n"), "not listed"),
+        ("an open issue left out", plan.replace("- [ ] **#2 Add it**, in progress\n", "").replace("#2\n", "none\n"), "not in Now"),
+        ("a later issue left out", plan.replace("- [ ] #4 Some day\n", ""), "not in Now"),
+        ("a later list in the open", plan.replace("<details><summary>Phase 2: b</summary>\n", "").replace("</details>\n", ""), "not folded"),
+        ("a decision left out", plan.replace("- [ ] #5 Should it?", "- None"), "is an open decision"),
+        ("a decision without a default", plan.replace("  - **If you do not answer:** no.\n", ""), "needs the lines"),
+        ("a decision that is settled", plan.replace("- [ ] #5 Should", "- [ ] #1 It fails\n- [ ] #5 Should"), "not an open decision"),
+        ("an empty part for the owner", plan.replace("### To do\n- None\n", "### To do\n"), "To do"),
         ("a phase without a row", plan.replace("| Phase 2: b | y | Next |\n", ""), "no row for"),
         ("no current phase", plan.replace("**Now**", "Next"), "exactly one row"),
         ("working on something closed", plan.replace("on:** #2", "on:** #1"), "not open"),
-        ("no section for the owner", plan.replace("## Waiting on you\n- Nothing now.\n", ""), "Waiting on you"),
+        ("no section for the owner", plan.replace("## Needs you", "## Other"), "Needs you"),
+        ("the owner comes last", plan.replace("## The plan", "## Zz").replace("## Needs you", "## The plan\n| Phase 1: a | x | **Now** |\n| Phase 2: b | x | Next |\n\n## Needs you"), "comes before"),
         ("an unknown number", plan.replace("- [x] #1", "- [ ] #8 X\n- [x] #1"), "not an issue"),
     ]
     for name, text, expect in boards:
