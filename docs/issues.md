@@ -141,9 +141,22 @@ Rules for the whole body:
 | Work is merged | The pull request says `Closes #N`, with the real number |
 | Work is merged but the issue stays open | The pull request says `Refs #N`, and the issue says what is left. This does not close it |
 | Experiment is finished | The result is written into the body, then the issue is closed as completed |
-| Decision is made | It is recorded in `docs/decisions.md`, then the issue is closed as completed |
+| Decision is made | The pull request that records it in `docs/decisions.md` says `Closes #N`. Nothing else closes it, see below |
 | Will not be done, is not a fault, or is replaced | Closed as not planned, with a comment that gives the reason or the replacing number |
 | Same as another | Closed as a duplicate of that number |
+
+### Decisions
+
+An answer is not the end of a decision. The issue stays open until the answer is in the repository, so that it cannot be lost.
+
+1. The owner answers in the issue. A comment is enough, and the owner does not close it.
+2. Whoever picks it up copies the answer into the body under `## Decision`: the date, the choice in the words of the owner, and any condition.
+3. The work that follows is filed as its own issues. If the answer depends on something that nobody has measured ("yes, if it is faster"), an `experiment` is filed that measures it and says which result means yes.
+4. A pull request adds the choice, the date, the reason, the condition and `#N` to `docs/decisions.md`, removes the question from any list of open decisions in `docs/`, and says `Closes #N`. Merging it closes the issue.
+
+A decision that was closed without this is opened again. When the result of an experiment settles a condition, the entry in `docs/decisions.md` is updated in the pull request that acts on the result.
+
+### New faults
 
 If work turns up another fault, it is filed as a new issue. It is not added to the scope of the open one. A fault in one of the other three repositories is filed there.
 
@@ -163,7 +176,7 @@ hap-rs is public. A new fault that lets someone bypass authentication, crash the
 python3 .github/check_issues.py --template bug                                  # an empty body to fill in
 python3 .github/check_issues.py --draft body.md --title "..." --labels bug,P2   # before filing: must pass
 python3 .github/check_issues.py 12 13                                           # issues that exist
-python3 .github/check_issues.py                                                 # every open issue
+python3 .github/check_issues.py                                                 # every open issue, and decisions closed without a record
 ```
 
 Run it on the draft before filing an issue, and on the issue before starting work on it.
@@ -173,6 +186,7 @@ The `conventional` check runs it on every pull request, with the script and the 
 | The description says | What is required |
 | --- | --- |
 | `Closes #N` | The issue meets this standard and has neither `needs-detail` nor `blocked` |
+| `Closes #N`, for a `decision` | Also: the answer is in the issue under `## Decision`, and `docs/decisions.md` in the pull request names `#N` |
 | `Refs #N` | The issue meets this standard and does not have `needs-detail` |
 | `Issue: none, <reason>` | A reason. Only for a change too small to describe, such as a typo |
 

@@ -1,7 +1,8 @@
 # Decisions and pitfalls
 
 Add an entry when a choice would otherwise be argued again or a problem rediscovered. Change an entry when the
-choice changes.
+choice changes. An answered `decision` issue is closed by the pull request that adds its entry here, with the date and
+the issue number ([issues.md](issues.md), section 9).
 
 ## How work is done
 
