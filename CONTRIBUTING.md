@@ -30,6 +30,10 @@ use `release/vX.Y.Z`.
 
 ## Pull requests
 
+The title decides the next version, by [Semantic Versioning](docs/releases.md#version): `feat` for a feature, and `!`
+before the colon for a change that breaks something for a user of the crate, such as `feat(api)!: remove the old call`. The
+`conventional` check fails when a commit says more than the title, and when the version is changed by hand.
+
 The title is a Conventional Commits header for the whole change. Pull requests are squash-merged, so the title
 becomes the commit on `main` and the description its body. Fill in every section of the pull request template.
 
@@ -62,6 +66,11 @@ to `gh issue` and `gh pr`, or the text is posted upstream.
 
 A pull request says `Closes #N`, or `Refs #N` when the issue stays open. The `conventional` check fails when that issue
 does not meet the standard.
+
+## Releases
+
+Start the **Release** workflow under Actions on GitHub; it needs no git on your machine. The version, the tag, the changelog and the notes follow from the commits, as [`docs/releases.md`](docs/releases.md) says. Do not change the version or make a version tag by hand. Text for the notes goes under `## Unreleased` in `CHANGELOG.md`, in the pull request that
+makes the change. A release has the source; it is not published to crates.io.
 
 ## Keeping docs/ in step
 

@@ -22,9 +22,12 @@ SHARED = (
     ".github/check_issues.py",
     ".github/check_pr_body.py",
     ".github/check_shared.py",
+    ".github/release.py",
     ".github/workflows/conventional.yml",
+    ".github/workflows/release.yml",
     "commitlint.config.mjs",
     "docs/issues.md",
+    "docs/releases.md",
 )
 
 

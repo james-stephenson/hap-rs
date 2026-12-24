@@ -1,0 +1,151 @@
+name: Release
+
+# Makes a release from main with one click: Actions, Release, Run workflow. Nothing is done on anyone's machine.
+#
+#   version    decided from the commits since the last release, or typed in
+#   main       changes through a pull request that passed the same checks as every other one
+#   files      are built before anything is merged, so a failed build leaves main as it was
+#   tag        points at the commit on main that has this version, and is made here only
+#   release    is published last, when everything is attached
+#
+# docs/releases.md is the standard. This file is the same in every repository listed in .github/check_shared.py. What
+# differs is in scripts/release-version.sh and scripts/release-files.sh, when a repository has them.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version, such as 1.2.3. Empty: decided from the commits."
+        required: false
+        default: ""
+      preview:
+        description: "Only show what would be released"
+        type: boolean
+        default: false
+
+permissions:
+  actions: write # starts the checks of the release pull request
+  contents: write
+  issues: read
+  pull-requests: write
+
+concurrency:
+  group: release
+
+jobs:
+  release:
+    if: github.ref_name == github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash # with pipefail, so a failure before a pipe stops the release
+        working-directory: repo
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Check out main with its tags
+        working-directory: .
+        run: |
+          auth="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 | tr -d '\n')"
+          git -c http.extraheader="$auth" clone --quiet "https://github.com/$GH_REPO.git" repo
+          git -C repo config user.name "github-actions[bot]"
+          git -C repo config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          # Only a push needs the token again. It is kept outside the clone, so that it cannot end up in a file.
+          printf '#!/bin/sh\nexec git -c http.extraheader="AUTHORIZATION: basic %s" "$@"\n' \
+            "$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 | tr -d '\n')" > "$RUNNER_TEMP/git-push"
+          chmod 700 "$RUNNER_TEMP/git-push"
+      - uses: actions/setup-python@v5
+        if: hashFiles('repo/.python-version') != ''
+        with:
+          python-version-file: repo/.python-version
+          allow-prereleases: true
+      - name: Plan
+        id: plan
+        env:
+          WANTED: ${{ inputs.version }}
+        run: |
+          python3 .github/release.py plan --version "$WANTED" | tee -a "$GITHUB_OUTPUT"
+      - name: Write the version and the changelog
+        env:
+          VERSION: ${{ steps.plan.outputs.version }}
+        run: |
+          old="$(PYTHONPATH=.github PYTHONDONTWRITEBYTECODE=1 python3 -c 'import release; print(release.current_version())')"
+          python3 .github/release.py apply "$VERSION"
+          if [ -x scripts/release-version.sh ] && [ "$old" != "$VERSION" ]; then scripts/release-version.sh "$old" "$VERSION"; fi
+          git status --short
+      - name: Build the files
+        env:
+          VERSION: ${{ steps.plan.outputs.version }}
+        run: |
+          git add -A
+          git diff --cached --quiet || git commit --quiet -m "chore(release): $VERSION"
+          rm -rf dist
+          if [ -x scripts/release-files.sh ]; then scripts/release-files.sh "$VERSION"; fi
+          mkdir -p dist
+          name="${GH_REPO#*/}-$VERSION"
+          git archive --format=tar.gz --prefix="$name/" -o "dist/$name-source.tar.gz" HEAD
+          rm -f dist/SHA256SUMS
+          (cd dist && sha256sum -- * > SHA256SUMS && cat SHA256SUMS)
+          python3 .github/release.py notes "$VERSION" --files dist > "$RUNNER_TEMP/notes.md"
+          cat "$RUNNER_TEMP/notes.md" >> "$GITHUB_STEP_SUMMARY"
+      - name: Merge the version through a checked pull request
+        if: ${{ !inputs.preview && steps.plan.outputs.commit == 'true' }}
+        env:
+          VERSION: ${{ steps.plan.outputs.version }}
+          TAG: ${{ steps.plan.outputs.tag }}
+          BASE: ${{ github.event.repository.default_branch }}
+        run: |
+          branch="release/$TAG"
+          "$RUNNER_TEMP/git-push" push --quiet --force origin "HEAD:refs/heads/$branch"
+          {
+            printf '## Summary\n\n- Release %s: the version and its section in the changelog.\n\nIssue: none, a release.\nDocs: no state change\n\n' "$VERSION"
+            printf '## Why\n\n- Someone started the Release workflow.\n\n## Changes\n\n- `chore(release): %s`\n\n' "$VERSION"
+            printf '## Files\n\n%s\n\n' "$(git diff --stat "origin/$BASE" HEAD | sed 's/^/    /')"
+            printf '## Testing\n\n- The checks of this pull request, started by the workflow. The files of the release were built before it.\n\n'
+            printf '## Risk and rollback\n\n- A published release is never changed. A mistake is corrected by the next version.\n'
+          } > "$RUNNER_TEMP/body.md"
+          number="$(gh pr list --head "$branch" --state open --json number --jq '.[0].number // empty')"
+          [ -n "$number" ] || number="$(gh pr create --base "$BASE" --head "$branch" --title "chore(release): $VERSION" --body-file "$RUNNER_TEMP/body.md" | grep -oE '[0-9]+$')"
+          echo "pull request #$number"
+
+          # Checks do not start by themselves for a pull request that a workflow opened, so start them on its branch.
+          head="$(git rev-parse HEAD)"
+          for file in conventional ci tests; do
+            [ -f ".github/workflows/$file.yml" ] || continue
+            args=(); [ "$file" = conventional ] && args=(-f "pull_request=$number")
+            gh workflow run "$file.yml" --ref "$branch" "${args[@]}"
+            id=""
+            for _ in $(seq 1 30); do
+              id="$(gh run list --workflow "$file.yml" --event workflow_dispatch --commit "$head" --limit 1 --json databaseId --jq '.[0].databaseId // empty')"
+              [ -n "$id" ] && break
+              sleep 3
+            done
+            [ -n "$id" ] || { echo "::error::the check $file did not start"; exit 1; }
+            echo "$file: ${{ github.server_url }}/$GH_REPO/actions/runs/$id"
+            gh run watch "$id" --exit-status --interval 10 > /dev/null || { echo "::error::the check $file failed, so nothing was merged"; exit 1; }
+          done
+          gh pr merge "$number" --squash --match-head-commit "$head"
+          tree="$(git rev-parse HEAD^{tree})"
+          "$RUNNER_TEMP/git-push" fetch --quiet origin "$BASE"
+          merged="$(gh pr view "$number" --json mergeCommit --jq .mergeCommit.oid)"
+          if [ "$(git rev-parse "$merged^{tree}")" != "$tree" ]; then
+            echo "::error::main moved during the release. The version is merged and not published; run the workflow again."
+            exit 1
+          fi
+          git checkout --quiet --detach "$merged"
+      - name: Tag and publish
+        if: ${{ !inputs.preview }}
+        env:
+          VERSION: ${{ steps.plan.outputs.version }}
+          TAG: ${{ steps.plan.outputs.tag }}
+          PRERELEASE: ${{ steps.plan.outputs.prerelease }}
+        run: |
+          name="${GH_REPO#*/}"
+          git tag -a "$TAG" -m "$name $VERSION" HEAD
+          "$RUNNER_TEMP/git-push" push --quiet origin "refs/tags/$TAG"
+          args=(--draft --verify-tag --title "$name $VERSION" --notes-file "$RUNNER_TEMP/notes.md")
+          [ "$PRERELEASE" = true ] && args+=(--prerelease)
+          gh release create "$TAG" "${args[@]}" dist/*
+          gh release edit "$TAG" --draft=false
+          echo "Published ${{ github.server_url }}/$GH_REPO/releases/tag/$TAG" | tee -a "$GITHUB_STEP_SUMMARY"
