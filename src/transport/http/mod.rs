@@ -124,7 +124,7 @@ pub fn event_response(event_objects: Vec<EventObject>) -> Result<Vec<u8>> {
         characteristics: event_objects,
     })?;
     let response = format!(
-        "EVENT/1.0 200 OK\nContent-Type: {}\nContent-Length: {}\n\n{}",
+        "EVENT/1.0 200 OK\r\nContent-Type: {}\r\nContent-Length: {}\r\n\r\n{}",
         ContentType::HapJson.to_string(),
         body.len(),
         body,
@@ -139,4 +139,25 @@ fn response(body: Vec<u8>, status: StatusCode, content_type: ContentType) -> Res
         .header(CONTENT_LENGTH, body.len() as u64)
         .body(body.into())
         .map_err(Error::from)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn events_use_http_line_endings() {
+        let event = EventObject {
+            iid: 3,
+            aid: 2,
+            value: serde_json::json!(1),
+        };
+        let response = String::from_utf8(event_response(vec![event]).unwrap()).unwrap();
+        let (head, body) = response.split_once("\r\n\r\n").expect("no CRLF after the headers");
+        let expected = format!(
+            "EVENT/1.0 200 OK\r\nContent-Type: application/hap+json\r\nContent-Length: {}",
+            body.len()
+        );
+        assert_eq!(head, expected);
+    }
 }
