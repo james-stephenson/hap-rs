@@ -1,5 +1,5 @@
 use futures::future::{BoxFuture, FutureExt};
-use hyper::{Body, Response, StatusCode, Uri, body::Buf};
+use hyper::{Body, Response, StatusCode, Uri};
 use log::error;
 use std::collections::HashMap;
 use url::form_urlencoded;
@@ -131,9 +131,9 @@ impl JsonHandlerExt for UpdateCharacteristics {
         _: pointer::EventEmitter,
     ) -> BoxFuture<'_, Result<Response<Body>>> {
         async move {
-            let aggregated_body = hyper::body::aggregate(body).await?;
+            let body_bytes = hyper::body::to_bytes(body).await?;
 
-            let write_body: CharacteristicResponseBody<WriteObject> = serde_json::from_slice(aggregated_body.chunk())?;
+            let write_body: CharacteristicResponseBody<WriteObject> = serde_json::from_slice(&body_bytes[..])?;
             let mut resp_body = CharacteristicResponseBody::<WriteResponseObject> {
                 characteristics: Vec::new(),
             };
@@ -182,5 +182,55 @@ impl JsonHandlerExt for UpdateCharacteristics {
             }
         }
         .boxed()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use futures::lock::Mutex;
+    use std::sync::{Arc, RwLock};
+
+    use super::*;
+    use crate::{
+        Config,
+        accessory::{AccessoryInformation, lightbulb::LightbulbAccessory},
+        characteristic::HapCharacteristic,
+        event::EventEmitter,
+        storage::{FileStorage, Storage, accessory_database::AccessoryDatabase},
+    };
+
+    /// hyper hands over a request body in pieces, for example one per encrypted frame.
+    #[tokio::test]
+    async fn a_body_in_several_pieces_is_read_completely() {
+        let event_emitter = Arc::new(Mutex::new(EventEmitter::new()));
+        let mut database = AccessoryDatabase::new(event_emitter.clone());
+        let lightbulb = LightbulbAccessory::new(1, AccessoryInformation::default()).unwrap();
+        let iid = lightbulb.lightbulb.power_state.get_id();
+        database.add_accessory(Box::new(lightbulb)).unwrap();
+
+        let dir = std::env::temp_dir().join(format!("hap-body-test-{}", std::process::id()));
+        let storage: Box<dyn Storage> = Box::new(FileStorage::new(&dir).await.unwrap());
+        let json = format!(r#"{{"characteristics":[{{"aid":1,"iid":{iid},"value":true}}]}}"#);
+        let (mut sender, body) = Body::channel();
+        tokio::spawn(async move {
+            for piece in json.as_bytes().chunks(20) {
+                sender.send_data(piece.to_vec().into()).await.unwrap();
+            }
+        });
+
+        let response = UpdateCharacteristics::new()
+            .handle(
+                Uri::from_static("/characteristics"),
+                body,
+                Arc::new(RwLock::new(None)),
+                Arc::new(Mutex::new(vec![])),
+                Arc::new(Mutex::new(Config::default())),
+                Arc::new(Mutex::new(storage)),
+                Arc::new(Mutex::new(database)),
+                event_emitter,
+            )
+            .await;
+        std::fs::remove_dir_all(dir).ok();
+        assert_eq!(response.unwrap().status(), StatusCode::NO_CONTENT);
     }
 }
