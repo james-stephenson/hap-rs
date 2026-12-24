@@ -32,6 +32,8 @@ the issue number ([issues.md](issues.md), section 9).
   cache and every pull request ran everything). A pull request can read only the cache of `main`, so `main` is built when
   a manifest changes and once a week, and not after every merge. The job still runs and succeeds when it skips, because
   a required check that never starts would block the pull request. The cache action is pinned to a commit.
+- **The public interface is compared with `main`** by `cargo semver-checks`, in a job of its own (2026-12-24). A title
+  that does not announce a breaking change would give the next release a number that is too low.
 
 ## Dependencies
 

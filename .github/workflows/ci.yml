@@ -19,6 +19,7 @@ on:
 
 permissions:
   contents: read
+  pull-requests: read # the title, for the job semver
 
 concurrency:
   group: ci-${{ github.event.pull_request.number || github.ref }}
@@ -82,3 +83,74 @@ jobs:
       - name: Test
         if: steps.changed.outputs.code == 'true'
         run: cargo test --workspace
+
+  # Compares the public interface of the crate with main. A change that breaks a user of the crate has to say so in the
+  # title of the pull request, because the title decides the next version (docs/releases.md). A job of its own, so that
+  # the result of the tests does not wait for it.
+  semver:
+    if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: repo
+    steps:
+      # A plain clone works for SHA-1 and SHA-256 repositories; actions/checkout fails for SHA-256. The token goes in a
+      # one-off header, so it is never stored in the clone's config.
+      - name: Check out
+        working-directory: .
+        env:
+          TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          auth="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 | tr -d '\n')"
+          git -c http.extraheader="$auth" clone --quiet --no-checkout "https://github.com/$REPO.git" repo
+          if ! git -C repo cat-file -e "$HEAD^{commit}" 2>/dev/null; then
+            git -C repo -c http.extraheader="$auth" fetch --quiet origin "$HEAD"
+          fi
+          git -C repo checkout --quiet --detach "$HEAD"
+      - name: What changed
+        id: changed
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          code=true
+          if [ -n "$BASE" ]; then
+            files="$(git diff --name-only "$BASE...HEAD")"
+            standards='^(docs/|\.githooks/|\.github/|commitlint\.config\.mjs$|[^/]*\.md$)'
+            echo "$files" | grep -vE "$standards" | grep -q . || code=false
+            echo "$files" | grep -qxF '.github/workflows/ci.yml' && code=true
+          fi
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          echo "Rust steps: $code"
+      - name: What the title promises
+        id: promise
+        if: steps.changed.outputs.code == 'true' && github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PULL: repos/${{ github.repository }}/pulls/${{ github.event.pull_request.number }}
+        run: |
+          # Read live, so that running the job again sees a corrected title.
+          title="$(gh api "$PULL" --jq .title)"
+          type=patch
+          case "$title" in feat*) type=minor ;; esac
+          if printf '%s' "$title" | grep -qE '^[a-z]+(\([^)]*\))?!:' || gh api "$PULL" --jq '.body // ""' | grep -q '^BREAKING CHANGE:'; then type=major; fi
+          echo "type=$type" | tee -a "$GITHUB_OUTPUT"
+      - name: Current stable Rust
+        if: steps.promise.outputs.type != ''
+        run: rustup update stable --no-self-update && rustc --version
+      - uses: taiki-e/install-action@f3a5dec8ce3745cc672898b7480dc5425573cb87 # v2.91.8
+        if: steps.promise.outputs.type != ''
+        with:
+          tool: cargo-semver-checks@0.52.0
+      - name: Compare the public interface with main
+        if: steps.promise.outputs.type != ''
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          TYPE: ${{ steps.promise.outputs.type }}
+        run: |
+          if ! cargo semver-checks --package hap --baseline-rev "$(git merge-base "$BASE" HEAD)" --release-type "$TYPE"; then
+            echo "::error::the title asks for a $TYPE version, but the public interface changed more. Write ! before the colon for a breaking change, or feat for an addition, then run this job again"
+            exit 1
+          fi

@@ -32,7 +32,8 @@ use `release/vX.Y.Z`.
 
 The title decides the next version, by [Semantic Versioning](docs/releases.md#version): `feat` for a feature, and `!`
 before the colon for a change that breaks something for a user of the crate, such as `feat(api)!: remove the old call`. The
-`conventional` check fails when a commit says more than the title, and when the version is changed by hand.
+`conventional` check fails when a commit says more than the title, and when the version is changed by hand. The job `semver` compares the
+public interface with `main`, and fails when it changed more than the title says.
 
 The title is a Conventional Commits header for the whole change. Pull requests are squash-merged, so the title
 becomes the commit on `main` and the description its body. Fill in every section of the pull request template.
