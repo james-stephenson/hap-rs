@@ -1,6 +1,12 @@
 #!/bin/sh
-# Conventional Commits for every commit made here (see CONTRIBUTING.md). Enable with
-# `git config core.hooksPath .githooks`.
+# Conventional Commits for every commit made here (see CONTRIBUTING.md). Turn the hooks on once per clone:
+# git config core.hooksPath .githooks
+# homebase-cli (from homebase-rs) checks the whole message. Without it, only the first line is checked here.
+# This file is the same in every repository listed in .github/check_shared.py.
+cli=$(command -v homebase-cli 2>/dev/null || echo "$HOME/.local/bin/homebase-cli")
+if [ -x "$cli" ]; then
+  exec "$cli" check-commit "$1"
+fi
 header=$(sed -e '/^#/d' "$1" | sed -n '1p')
 case "$header" in "Merge "*|"Revert "*|"fixup! "*|"squash! "*) exit 0 ;; esac
 types='build|chore|ci|docs|feat|fix|perf|refactor|revert|style|test'

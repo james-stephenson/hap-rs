@@ -7,7 +7,8 @@ If nothing about the project's state or decisions changes, add a line: `Docs: no
 
 ## Summary
 
-<!-- What this PR does, in two or three sentences. -->
+<!-- What this PR does, in two or three sentences. End with the issue: `Closes #N`, or `Refs #N` when it stays open,
+or `Issue: none, <reason>`. The `conventional` check fails without one (docs/issues.md). -->
 
 ## Why
 

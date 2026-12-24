@@ -1,6 +1,6 @@
 # Issue standard
 
-**Status:** adopted by the owner on 2026-12-24. **Applies to:** homebase-rs, atlassian-gateway, hap-rs and intellifire-homekit. Each repository keeps an identical copy of this file and of `.github/check_issues.py`; a change is made in all four. Commands that differ by repository (test, lint, live checks) stay in its `CONTRIBUTING.md`.
+**Status:** adopted by the owner on 2026-12-24. **Applies to:** homebase-rs, atlassian-gateway, hap-rs and intellifire-homekit. Each repository keeps an identical copy of this file and of the others listed in `.github/check_shared.py`. A change to one is made in all four and merged together, and `python3 .github/check_shared.py` shows whether they still agree. Commands that differ by repository (test, lint, live checks) stay in its `CONTRIBUTING.md`.
 
 "Must" is a rule. "Should" is a rule that may be broken when the issue says why.
 
