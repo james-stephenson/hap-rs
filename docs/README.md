@@ -6,6 +6,7 @@ not in anyone's notes or local files.
 | File | What it holds |
 | --- | --- |
 | [roadmap.md](roadmap.md) | Where the project stands, what to do next, and the planned and blocked work |
+| [items/](items/) | One file for each unfinished item: the problem, how to reproduce and test it, and when it is done |
 | [decisions.md](decisions.md) | Choices already made, why, and pitfalls not to rediscover |
 | [../CONTRIBUTING.md](../CONTRIBUTING.md) | How a change is branched, checked, described and merged |
 
@@ -20,9 +21,9 @@ Python 3 (see [../codegen/gen/README.md](../codegen/gen/README.md)).
 
 ## GitHub issues
 
-Each unfinished roadmap item has an issue with the same ID, for discussion and for a pull request to close. The
-roadmap holds the state; if the two disagree, the roadmap is right and the issue is corrected. A new item gets a
-roadmap row and an issue in the same pull request.
+Each unfinished item has a roadmap row, a file in `items/` and a GitHub issue with the same ID. The repository holds
+the content: the issue body is a copy of the item file, updated when the file changes. An issue opened from elsewhere
+gets a row and an item file in the next pull request. If they disagree, the repository is right.
 
 ## Keeping it current
 

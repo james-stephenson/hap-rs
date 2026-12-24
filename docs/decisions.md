@@ -45,9 +45,15 @@ sha2 0.10, hkdf 0.12 and srp 0.6 belong together. Moving to the newest RustCrypt
 - **Apple reuses IDs.** `22E` was the Tap Management service and is now the Preferred Wi-Fi List characteristic.
 - **Not every service is a device.** A new service gets an accessory and an example unless it is listed in
   `NON_IDIOMATIC_SERVICES` in `codegen/src/main.rs`. A new category may also need a mapping in `category_helper`.
+- **`hap-codegen` owns `examples/`.** It deletes any example not in `MANUALLY_GENERATED_EXAMPLES` (H5).
 - **Edit templates, not generated files.** A hand edit to a generated file is lost on the next run.
 - **Template line breaks matter.** Handlebars removes a line that holds only a block tag, newline included. Compare
   the generated output after changing a template.
+
+## Testing against a real server
+
+- A failing handler task can leave a request unanswered, so clients in tests need a read timeout.
+- Until X6 is fixed, a test that runs a server must keep its Tokio runtime alive (the harness in `items/X1.md` does).
 
 ## Upstream
 
