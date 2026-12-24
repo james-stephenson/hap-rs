@@ -161,6 +161,11 @@ impl AsyncWrite for StreamWrapper {
     }
 }
 
+/// The length prefix of a frame, which is also its additional authenticated data.
+const AAD_LEN: usize = 2;
+const AUTH_TAG_LEN: usize = 16;
+const FRAME_DATA_MAX_LEN: usize = 1024;
+
 #[derive(Debug)]
 pub struct Session {
     pub controller_id: Uuid,
@@ -179,13 +184,13 @@ pub struct EncryptedStream {
     shared_secret: Option<[u8; 32]>,
     decrypt_count: u64,
     encrypt_count: u64,
+    /// Bytes read from the socket that do not yet make a whole frame.
     encrypted_buf: BytesMut,
+    /// Decrypted bytes the reader has not taken yet.
     decrypted_buf: BytesMut,
-    encrypted_readbuf_inner: [u8; 1042],
-    packet_len: usize,
-    decrypted_ready: bool,
-    missing_data_for_decrypted_buf: bool,
-    missing_data_for_encrypted_buf: bool,
+    /// Bytes ready for the socket that it has not accepted yet. Each frame is encrypted once, because both sides count
+    /// frames for the nonce.
+    unsent: BytesMut,
 }
 
 impl EncryptedStream {
@@ -204,9 +209,6 @@ impl EncryptedStream {
         let (outgoing_sender, outgoing_receiver) = mpsc::unbounded();
         let incoming_waker = Arc::new(Mutex::new(None));
         let outgoing_waker = Arc::new(Mutex::new(None));
-        let encrypted_buf = BytesMut::with_capacity(1042);
-        let decrypted_buf = BytesMut::with_capacity(1024);
-
         (
             EncryptedStream {
                 stream,
@@ -219,13 +221,9 @@ impl EncryptedStream {
                 shared_secret: None,
                 decrypt_count: 0,
                 encrypt_count: 0,
-                encrypted_buf,
-                decrypted_buf,
-                encrypted_readbuf_inner: [0; 1042],
-                packet_len: 0,
-                decrypted_ready: false,
-                missing_data_for_decrypted_buf: false,
-                missing_data_for_encrypted_buf: false,
+                encrypted_buf: BytesMut::new(),
+                decrypted_buf: BytesMut::new(),
+                unsent: BytesMut::new(),
             },
             incoming_receiver,
             outgoing_sender,
@@ -235,108 +233,71 @@ impl EncryptedStream {
         )
     }
 
-    fn read_decrypted(&mut self, buf: &mut ReadBuf) -> Poll<std::result::Result<(), io::Error>> {
-        debug!("reading from decrypted buffer");
-
-        if self.decrypted_ready {
-            let r_len = min(buf.capacity(), self.packet_len - 16);
-
-            buf.put_slice(&self.decrypted_buf[..r_len]);
-
-            self.decrypted_buf.advance(r_len);
-
-            if r_len == self.packet_len - 16 {
-                self.decrypted_buf.clear();
-                self.decrypted_ready = false;
-            }
-
-            return Poll::Ready(Ok(()));
+    /// Decrypts the next frame, if the whole of it has arrived.
+    fn decrypt_frame(&mut self, shared_secret: &[u8; 32]) -> std::result::Result<bool, io::Error> {
+        if self.encrypted_buf.len() < AAD_LEN {
+            return Ok(false);
+        }
+        let data_len = LittleEndian::read_u16(&self.encrypted_buf[..AAD_LEN]) as usize;
+        if data_len > FRAME_DATA_MAX_LEN {
+            return Err(io::Error::new(ErrorKind::InvalidData, "frame too long"));
+        }
+        let frame_len = AAD_LEN + data_len + AUTH_TAG_LEN;
+        if self.encrypted_buf.len() < frame_len {
+            return Ok(false);
         }
 
-        Poll::Pending
+        let frame = self.encrypted_buf.split_to(frame_len);
+        let (aad, rest) = frame.split_at(AAD_LEN);
+        let (data, auth_tag) = rest.split_at(data_len);
+        let decrypted = decrypt_chunk(shared_secret, aad, data, auth_tag, &mut self.decrypt_count)
+            .map_err(|_| io::Error::new(ErrorKind::InvalidData, "decryption failed"))?;
+        self.decrypted_buf.extend_from_slice(&decrypted);
+
+        Ok(true)
     }
 
-    fn read_encrypted(&mut self, buf: &mut ReadBuf) -> Poll<std::result::Result<(), io::Error>> {
-        debug!("reading from encrypted buffer");
-
-        if self.missing_data_for_decrypted_buf {
-            let decrypted = decrypt_chunk(
-                &self.shared_secret.expect("missing shared secret"),
-                &self.encrypted_buf[..2],
-                &self.encrypted_buf[2..(self.packet_len - 14)],
-                &self.encrypted_buf[(self.packet_len - 14)..(self.packet_len + 2)],
-                &mut self.decrypt_count,
-            )
-            .map_err(|_| io::Error::new(io::ErrorKind::Other, "decryption failed"))?;
-
-            self.decrypted_buf.extend_from_slice(&decrypted);
-
-            self.encrypted_buf.advance(self.packet_len + 2);
-
-            self.missing_data_for_decrypted_buf = false;
-            self.decrypted_ready = true;
-
-            return self.read_decrypted(buf);
+    /// Adds data to the bytes waiting for the socket, encrypted in frames once the session has started.
+    fn queue(&mut self, data: &[u8]) -> std::result::Result<(), io::Error> {
+        let Some(shared_secret) = self.shared_secret else {
+            self.unsent.extend_from_slice(data);
+            return Ok(());
+        };
+        for part in data.chunks(FRAME_DATA_MAX_LEN) {
+            let (aad, encrypted, auth_tag) = encrypt_chunk(&shared_secret, part, &mut self.encrypt_count)
+                .map_err(|_| io::Error::new(ErrorKind::Other, "encryption failed"))?;
+            self.unsent.extend_from_slice(&aad);
+            self.unsent.extend_from_slice(&encrypted);
+            self.unsent.extend_from_slice(&auth_tag);
         }
-
-        Poll::Pending
+        Ok(())
     }
 
-    fn read_stream(&mut self, cx: &mut Context, buf: &mut ReadBuf) -> Poll<std::result::Result<(), io::Error>> {
-        debug!("reading from TCP stream");
-
-        if self.missing_data_for_encrypted_buf {
-            let mut r_buf = ReadBuf::new(&mut self.encrypted_readbuf_inner);
-            let r = AsyncRead::poll_read(Pin::new(&mut self.stream), cx, &mut r_buf)?;
-
-            match r {
-                Poll::Pending => Poll::Pending,
-                Poll::Ready(()) => {
-                    self.encrypted_buf.extend_from_slice(r_buf.filled());
-
-                    if self.encrypted_buf.len() == self.packet_len + 2 {
-                        self.missing_data_for_encrypted_buf = false;
-                        self.missing_data_for_decrypted_buf = true;
-
-                        return self.read_encrypted(buf);
-                    }
-
-                    Poll::Pending
-                },
-            }
-        } else {
-            let mut r_buf = ReadBuf::new(&mut self.encrypted_readbuf_inner);
-            let r = AsyncRead::poll_read(Pin::new(&mut self.stream), cx, &mut r_buf)?;
-
-            match r {
-                Poll::Pending => Poll::Pending,
-                Poll::Ready(()) => {
-                    self.encrypted_buf.extend_from_slice(r_buf.filled());
-
-                    if self.encrypted_buf.len() >= 2 {
-                        self.packet_len = LittleEndian::read_u16(&self.encrypted_buf[..2]) as usize + 16;
-
-                        if self.encrypted_buf.len() == self.packet_len + 2 {
-                            self.missing_data_for_encrypted_buf = false;
-                            self.missing_data_for_decrypted_buf = true;
-
-                            self.read_encrypted(buf)
-                        } else {
-                            self.missing_data_for_encrypted_buf = true;
-
-                            Poll::Pending
-                        }
-                    } else {
-                        Poll::Pending
-                    }
-                },
+    /// Writes waiting bytes until none are left, or the socket cannot take more and will wake the task when it can.
+    fn poll_unsent(&mut self, cx: &mut Context) -> Poll<std::result::Result<(), io::Error>> {
+        while !self.unsent.is_empty() {
+            match Pin::new(&mut self.stream).poll_write(cx, &self.unsent) {
+                Poll::Pending => return Poll::Pending,
+                Poll::Ready(Ok(0)) => return Poll::Ready(Err(ErrorKind::WriteZero.into())),
+                Poll::Ready(Ok(written)) => self.unsent.advance(written),
+                Poll::Ready(Err(e)) => return Poll::Ready(Err(e)),
             }
         }
+        Poll::Ready(Ok(()))
     }
 
     fn poll_outgoing(self: Pin<&mut Self>, cx: &mut Context) -> Poll<std::result::Result<(), io::Error>> {
         let encrypted_stream = Pin::into_inner(self);
         loop {
+            // Take no more from the channel while the socket still has to accept what is queued.
+            match encrypted_stream.poll_unsent(cx) {
+                Poll::Pending => return Poll::Pending,
+                Poll::Ready(Err(e)) => {
+                    error!("error writing to outgoing stream: {}", e);
+                    return Poll::Ready(Err(e));
+                },
+                Poll::Ready(Ok(())) => {},
+            }
             match Stream::poll_next(Pin::new(&mut encrypted_stream.outgoing_receiver), cx) {
                 Poll::Pending => {
                     *encrypted_stream.outgoing_waker.lock().expect("setting outgoing_waker") = Some(cx.waker().clone());
@@ -344,17 +305,7 @@ impl EncryptedStream {
                 },
                 Poll::Ready(Some(data)) => {
                     debug!("writing {} Bytes to outgoing TCP stream", data.len());
-
-                    match AsyncWrite::poll_write(Pin::new(encrypted_stream), cx, &data) {
-                        Poll::Pending => {},
-                        Poll::Ready(Err(e)) => {
-                            error!("error writing to outgoing stream: {}", e);
-                            return Poll::Ready(Err(e));
-                        },
-                        Poll::Ready(Ok(w_len)) => {
-                            debug!("wrote {} Bytes to outgoing TCP stream", w_len);
-                        },
-                    };
+                    encrypted_stream.queue(&data)?;
                 },
                 Poll::Ready(None) => {
                     debug!("outgoing TCP stream ended");
@@ -437,53 +388,57 @@ impl AsyncRead for EncryptedStream {
                 },
             }
         }
+        let shared_secret = encrypted_stream.shared_secret.expect("the session has started");
 
-        match encrypted_stream.read_decrypted(buf) {
-            Poll::Ready(Ok(())) => Poll::Ready(Ok(())),
-            Poll::Ready(Err(e)) => Poll::Ready(Err(e)),
-            Poll::Pending => match encrypted_stream.read_encrypted(buf) {
-                Poll::Ready(Ok(_size)) => Poll::Ready(Ok(())),
-                Poll::Ready(Err(e)) => Poll::Ready(Err(e)),
-                Poll::Pending => encrypted_stream.read_stream(cx, buf),
-            },
+        // TCP splits and joins frames as it likes, so decrypt whatever whole frames have arrived and keep the rest.
+        loop {
+            if !encrypted_stream.decrypted_buf.is_empty() {
+                let len = min(buf.remaining(), encrypted_stream.decrypted_buf.len());
+                buf.put_slice(&encrypted_stream.decrypted_buf.split_to(len));
+                return Poll::Ready(Ok(()));
+            }
+            if encrypted_stream.decrypt_frame(&shared_secret)? {
+                continue;
+            }
+
+            let mut chunk = [0; FRAME_DATA_MAX_LEN + AAD_LEN + AUTH_TAG_LEN];
+            let mut read = ReadBuf::new(&mut chunk);
+            match Pin::new(&mut encrypted_stream.stream).poll_read(cx, &mut read) {
+                Poll::Pending => return Poll::Pending,
+                Poll::Ready(Err(e)) => return Poll::Ready(Err(e)),
+                // The controller closed the connection.
+                Poll::Ready(Ok(())) if read.filled().is_empty() => return Poll::Ready(Ok(())),
+                Poll::Ready(Ok(())) => encrypted_stream.encrypted_buf.extend_from_slice(read.filled()),
+            }
         }
     }
 }
 
 impl AsyncWrite for EncryptedStream {
-    #[allow(unused_must_use)]
     fn poll_write(self: Pin<&mut Self>, cx: &mut Context, buf: &[u8]) -> Poll<std::result::Result<usize, Error>> {
         let encrypted_stream = Pin::into_inner(self);
 
-        if let Some(shared_secret) = encrypted_stream.shared_secret {
-            let mut write_buf = BytesMut::from(buf);
-
-            while write_buf.len() > 1024 {
-                let (aad, chunk, auth_tag) =
-                    encrypt_chunk(&shared_secret, &write_buf[..1024], &mut encrypted_stream.encrypt_count)
-                        .map_err(|_| io::Error::new(io::ErrorKind::Other, "encryption failed"))?;
-
-                let data = [&aad[..], &chunk[..], &auth_tag[..]].concat();
-                AsyncWrite::poll_write(Pin::new(&mut encrypted_stream.stream), cx, &data)?;
-
-                write_buf.advance(1024);
-            }
-
-            let (aad, chunk, auth_tag) = encrypt_chunk(&shared_secret, &write_buf, &mut encrypted_stream.encrypt_count)
-                .map_err(|_| io::Error::new(io::ErrorKind::Other, "encryption failed"))?;
-
-            let data = [&aad[..], &chunk[..], &auth_tag[..]].concat();
-            AsyncWrite::poll_write(Pin::new(&mut encrypted_stream.stream), cx, &data)?;
-
-            Poll::Ready(Ok(buf.len()))
-        } else {
-            AsyncWrite::poll_write(Pin::new(&mut encrypted_stream.stream), cx, buf)
+        match encrypted_stream.poll_unsent(cx) {
+            Poll::Pending => return Poll::Pending,
+            Poll::Ready(Err(e)) => return Poll::Ready(Err(e)),
+            Poll::Ready(Ok(())) => {},
         }
+        encrypted_stream.queue(buf)?;
+        // What the socket does not take now stays queued.
+        if let Poll::Ready(Err(e)) = encrypted_stream.poll_unsent(cx) {
+            return Poll::Ready(Err(e));
+        }
+
+        Poll::Ready(Ok(buf.len()))
     }
 
     fn poll_flush(self: Pin<&mut Self>, cx: &mut Context) -> Poll<std::result::Result<(), Error>> {
         let encrypted_stream = Pin::into_inner(self);
-        AsyncWrite::poll_flush(Pin::new(&mut encrypted_stream.stream), cx)
+
+        match encrypted_stream.poll_unsent(cx) {
+            Poll::Ready(Ok(())) => AsyncWrite::poll_flush(Pin::new(&mut encrypted_stream.stream), cx),
+            other => other,
+        }
     }
 
     fn poll_shutdown(self: Pin<&mut Self>, _cx: &mut Context) -> Poll<std::result::Result<(), Error>> {
@@ -550,4 +505,144 @@ fn compute_write_key(shared_secret: &[u8; 32]) -> Result<[u8; 32]> {
 
 fn compute_key(shared_secret: &[u8; 32], info: &[u8]) -> Result<[u8; 32]> {
     super::hkdf_extract_and_expand(b"Control-Salt", shared_secret, info)
+}
+
+#[cfg(test)]
+mod tests {
+    use tokio::{
+        io::{AsyncReadExt, AsyncWriteExt},
+        net::TcpListener,
+    };
+
+    use super::*;
+
+    const SECRET: [u8; 32] = [7; 32];
+
+    /// Connects a controller to an `EncryptedStream` whose session is already established.
+    async fn connect() -> (TcpStream, UnboundedReceiver<Vec<u8>>, UnboundedSender<Vec<u8>>) {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let controller = TcpStream::connect(listener.local_addr().unwrap()).await.unwrap();
+        let (stream, _) = listener.accept().await.unwrap();
+        let (encrypted_stream, incoming, outgoing, session_sender, _, _) = EncryptedStream::new(stream);
+        session_sender
+            .send(Session {
+                controller_id: Uuid::nil(),
+                shared_secret: SECRET,
+            })
+            .unwrap();
+        tokio::spawn(encrypted_stream);
+        (controller, incoming, outgoing)
+    }
+
+    /// Encrypts a message as a controller does. The keys of the two directions are swapped on the other side.
+    fn controller_frames(message: &[u8]) -> Vec<u8> {
+        let key = compute_read_key(&SECRET).unwrap();
+        let aead = ChaCha20Poly1305::new(GenericArray::from_slice(&key).as_0_14());
+        let mut frames = Vec::new();
+        for (count, data) in message.chunks(FRAME_DATA_MAX_LEN).enumerate() {
+            let mut nonce = [0; 12];
+            LittleEndian::write_u64(&mut nonce[4..], count as u64);
+            let aad = (data.len() as u16).to_le_bytes();
+            let mut buffer = data.to_vec();
+            let auth_tag = aead
+                .encrypt_in_place_detached(GenericArray::from_slice(&nonce).as_0_14(), &aad, &mut buffer)
+                .unwrap();
+            frames.extend_from_slice(&aad);
+            frames.extend_from_slice(&buffer);
+            frames.extend_from_slice(&auth_tag);
+        }
+        frames
+    }
+
+    async fn receive(incoming: &mut UnboundedReceiver<Vec<u8>>, len: usize) -> Vec<u8> {
+        use futures::StreamExt;
+
+        let mut message = Vec::new();
+        while message.len() < len {
+            let next = tokio::time::timeout(std::time::Duration::from_secs(5), incoming.next());
+            message.extend(next.await.expect("the message is incomplete").unwrap());
+        }
+        message
+    }
+
+    fn message(len: usize) -> Vec<u8> {
+        (0..len).map(|i| (i % 251) as u8).collect()
+    }
+
+    #[tokio::test]
+    async fn requests_of_several_frames_are_read() {
+        for len in [1, 1024, 1025, 5000] {
+            let (mut controller, mut incoming, _outgoing) = connect().await;
+            controller.write_all(&controller_frames(&message(len))).await.unwrap();
+            assert_eq!(receive(&mut incoming, len).await, message(len));
+        }
+    }
+
+    #[tokio::test]
+    async fn one_read_can_end_a_frame_and_hold_the_next() {
+        let (mut controller, mut incoming, _outgoing) = connect().await;
+        // the second write ends the first frame and holds all of the next one
+        let mut frames = controller_frames(&message(1034));
+        let rest = frames.split_off(600);
+        controller.write_all(&frames).await.unwrap();
+        tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+        controller.write_all(&rest).await.unwrap();
+        assert_eq!(receive(&mut incoming, 1034).await, message(1034));
+    }
+
+    #[tokio::test]
+    async fn frames_can_arrive_in_pieces() {
+        let (mut controller, mut incoming, _outgoing) = connect().await;
+        controller.set_nodelay(true).unwrap();
+        for piece in controller_frames(&message(1500)).chunks(97) {
+            controller.write_all(piece).await.unwrap();
+            tokio::time::sleep(std::time::Duration::from_millis(2)).await;
+        }
+        assert_eq!(receive(&mut incoming, 1500).await, message(1500));
+    }
+
+    #[tokio::test]
+    async fn long_responses_are_sent_completely() {
+        // more than the socket buffers hold, so the stream has to wait for the controller
+        let expected = message(4_000_000);
+        let (mut controller, mut incoming, outgoing) = connect().await;
+        // the session starts with the first request
+        controller.write_all(&controller_frames(b"x")).await.unwrap();
+        receive(&mut incoming, 1).await;
+        outgoing.unbounded_send(expected.clone()).unwrap();
+        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+
+        let key = compute_write_key(&SECRET).unwrap();
+        let aead = ChaCha20Poly1305::new(GenericArray::from_slice(&key).as_0_14());
+        let mut received = Vec::new();
+        let mut count = 0_u64;
+        while received.len() < expected.len() {
+            let mut aad = [0; AAD_LEN];
+            tokio::time::timeout(std::time::Duration::from_secs(5), controller.read_exact(&mut aad))
+                .await
+                .unwrap_or_else(|_| panic!("stopped after {} of {} bytes", received.len(), expected.len()))
+                .unwrap();
+            let mut data = vec![0; u16::from_le_bytes(aad) as usize];
+            assert!(
+                data.len() <= FRAME_DATA_MAX_LEN,
+                "the frames are damaged after {} bytes",
+                received.len()
+            );
+            controller.read_exact(&mut data).await.unwrap();
+            let mut auth_tag = [0; AUTH_TAG_LEN];
+            controller.read_exact(&mut auth_tag).await.unwrap();
+            let mut nonce = [0; 12];
+            LittleEndian::write_u64(&mut nonce[4..], count);
+            aead.decrypt_in_place_detached(
+                GenericArray::from_slice(&nonce).as_0_14(),
+                &aad,
+                &mut data,
+                GenericArray::from_slice(&auth_tag).as_0_14(),
+            )
+            .unwrap();
+            received.extend(data);
+            count += 1;
+        }
+        assert!(received == expected, "the data is damaged");
+    }
 }
