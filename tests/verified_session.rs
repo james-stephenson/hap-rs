@@ -1,0 +1,349 @@
+//! Accessory endpoints answer only a connection that has completed pair verify (#8).
+//!
+//! Each test runs a real server on 127.0.0.1 and talks to it over TCP, with its own controller side of pair verify and
+//! of the encrypted session.
+
+use std::{
+    io::{Read, Write},
+    net::{TcpListener, TcpStream},
+    sync::{
+        Arc, OnceLock,
+        atomic::{AtomicUsize, Ordering},
+    },
+    time::Duration,
+};
+
+use chacha20poly1305::{ChaCha20Poly1305, KeyInit, Nonce, aead::Aead, aead::Payload};
+use ed25519_dalek::{Signer, SigningKey};
+use hap::{
+    Config, MacAddress, Pin,
+    accessory::{AccessoryCategory, AccessoryInformation, lightbulb::LightbulbAccessory},
+    characteristic::CharacteristicCallbacks,
+    pairing::{Pairing, Permissions},
+    serde_json::{Value, json},
+    server::{IpServer, Server},
+    storage::{FileStorage, Storage},
+};
+use sha2::Sha512;
+use x25519_dalek::{X25519_BASEPOINT_BYTES, x25519};
+
+const PAIRING_ID: &str = "a1b2c3d4-0000-4000-8000-000000000001";
+const CONTROLLER_KEY: [u8; 32] = [5; 32];
+
+/// The server runs on a runtime that is never dropped: dropping one while a server exists aborts the process (#32).
+fn runtime() -> &'static tokio::runtime::Runtime {
+    static RUNTIME: OnceLock<tokio::runtime::Runtime> = OnceLock::new();
+    RUNTIME.get_or_init(|| {
+        tokio::runtime::Builder::new_multi_thread()
+            .enable_all()
+            .build()
+            .unwrap()
+    })
+}
+
+struct TestServer {
+    port: u16,
+    /// How often the lightbulb's write callback ran.
+    writes: Arc<AtomicUsize>,
+    /// The instance ID of the lightbulb's power state.
+    power: u64,
+}
+
+fn start_server(name: &str, paired: bool) -> TestServer {
+    runtime().block_on(async {
+        let dir = std::env::temp_dir().join(format!("hap-session-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let mut storage = FileStorage::new(&dir).await.unwrap();
+        if paired {
+            let public_key = SigningKey::from_bytes(&CONTROLLER_KEY).verifying_key().to_bytes();
+            let pairing = Pairing::new(PAIRING_ID.parse().unwrap(), Permissions::Admin, public_key);
+            storage.save_pairing(&pairing).await.unwrap();
+        }
+        let port = TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
+        let config = Config {
+            host: "127.0.0.1".parse().unwrap(),
+            port,
+            pin: Pin::new([1, 1, 1, 2, 2, 3, 3, 3]).unwrap(),
+            name: "Test Lightbulb".into(),
+            device_id: MacAddress::from([10, 20, 30, 40, 50, 60]),
+            category: AccessoryCategory::Lightbulb,
+            ..Default::default()
+        };
+        let server = IpServer::new(config, storage).await.unwrap();
+        let mut bulb = LightbulbAccessory::new(1, AccessoryInformation::default()).unwrap();
+        let writes = Arc::new(AtomicUsize::new(0));
+        let counter = writes.clone();
+        bulb.lightbulb.power_state.on_update(Some(move |_: &bool, _: &bool| {
+            counter.fetch_add(1, Ordering::SeqCst);
+            Ok(())
+        }));
+        let power = serde_json::to_value(&bulb.lightbulb.power_state).unwrap()["iid"]
+            .as_u64()
+            .unwrap();
+        server.add_accessory(bulb).await.unwrap();
+        tokio::spawn(async move { server.run_handle().await.unwrap() });
+        tokio::time::sleep(Duration::from_millis(500)).await;
+        TestServer { port, writes, power }
+    })
+}
+
+fn hkdf(salt: &[u8], secret: &[u8], info: &[u8]) -> [u8; 32] {
+    let mut key = [0; 32];
+    hkdf::Hkdf::<Sha512>::new(Some(salt), secret)
+        .expand(info, &mut key)
+        .unwrap();
+    key
+}
+
+fn nonce(suffix: &[u8]) -> Nonce {
+    let mut nonce = [0; 12];
+    nonce[4..].copy_from_slice(suffix);
+    nonce.into()
+}
+
+fn tlv(items: &[(u8, &[u8])]) -> Vec<u8> {
+    let mut out = Vec::new();
+    for (kind, value) in items {
+        for part in value.chunks(255) {
+            out.extend([*kind, part.len() as u8]);
+            out.extend_from_slice(part);
+        }
+    }
+    out
+}
+
+fn tlv_value(mut body: &[u8], wanted: u8) -> Option<Vec<u8>> {
+    let mut value = None;
+    while body.len() >= 2 {
+        let len = body[1] as usize;
+        if body[0] == wanted {
+            value.get_or_insert_with(Vec::new).extend_from_slice(&body[2..2 + len]);
+        }
+        body = &body[2 + len..];
+    }
+    value
+}
+
+struct Session {
+    write_key: [u8; 32],
+    read_key: [u8; 32],
+    sent: u64,
+    received: u64,
+}
+
+struct Conn {
+    stream: TcpStream,
+    session: Option<Session>,
+    /// Plaintext received and not yet used.
+    buffer: Vec<u8>,
+}
+
+impl Conn {
+    fn open(server: &TestServer) -> Conn {
+        let stream = TcpStream::connect(("127.0.0.1", server.port)).unwrap();
+        stream.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
+        Conn {
+            stream,
+            session: None,
+            buffer: Vec::new(),
+        }
+    }
+
+    fn verified(server: &TestServer) -> Conn {
+        let mut conn = Conn::open(server);
+        let secret = [7; 32];
+        let public = x25519(secret, X25519_BASEPOINT_BYTES);
+        let (_, m2) = conn.request("POST", "/pair-verify", &tlv(&[(6, &[1]), (3, &public)]));
+        let accessory: [u8; 32] = tlv_value(&m2, 3).expect("M2 has a public key").try_into().unwrap();
+        let shared = x25519(secret, accessory);
+
+        let message = [&public[..], PAIRING_ID.as_bytes(), &accessory[..]].concat();
+        let signature = SigningKey::from_bytes(&CONTROLLER_KEY).sign(&message).to_bytes();
+        let inner = tlv(&[(1, PAIRING_ID.as_bytes()), (10, &signature)]);
+        let key = hkdf(b"Pair-Verify-Encrypt-Salt", &shared, b"Pair-Verify-Encrypt-Info");
+        let sealed = ChaCha20Poly1305::new(&key.into())
+            .encrypt(&nonce(b"PV-Msg03"), inner.as_slice())
+            .unwrap();
+        let (_, m4) = conn.request("POST", "/pair-verify", &tlv(&[(6, &[3]), (5, &sealed)]));
+        assert_eq!(
+            (tlv_value(&m4, 6), tlv_value(&m4, 7)),
+            (Some(vec![4]), None),
+            "pair verify failed"
+        );
+
+        conn.session = Some(Session {
+            write_key: hkdf(b"Control-Salt", &shared, b"Control-Write-Encryption-Key"),
+            read_key: hkdf(b"Control-Salt", &shared, b"Control-Read-Encryption-Key"),
+            sent: 0,
+            received: 0,
+        });
+        conn
+    }
+
+    fn send(&mut self, data: &[u8]) {
+        let Some(session) = self.session.as_mut() else {
+            return self.stream.write_all(data).unwrap();
+        };
+        let mut out = Vec::new();
+        for part in data.chunks(1024) {
+            let length = (part.len() as u16).to_le_bytes();
+            let sealed = ChaCha20Poly1305::new(&session.write_key.into())
+                .encrypt(
+                    &nonce(&session.sent.to_le_bytes()),
+                    Payload {
+                        msg: part,
+                        aad: &length,
+                    },
+                )
+                .unwrap();
+            session.sent += 1;
+            out.extend_from_slice(&length);
+            out.extend(sealed);
+        }
+        self.stream.write_all(&out).unwrap();
+    }
+
+    /// Reads more plaintext into the buffer. Returns false when nothing arrives before the timeout.
+    fn receive(&mut self) -> bool {
+        let Some(session) = self.session.as_mut() else {
+            let mut chunk = [0; 4096];
+            return match self.stream.read(&mut chunk) {
+                Ok(0) | Err(_) => false,
+                Ok(n) => {
+                    self.buffer.extend_from_slice(&chunk[..n]);
+                    true
+                },
+            };
+        };
+        let mut length = [0; 2];
+        if self.stream.read_exact(&mut length).is_err() {
+            return false;
+        }
+        let mut sealed = vec![0; u16::from_le_bytes(length) as usize + 16];
+        self.stream.read_exact(&mut sealed).unwrap();
+        let part = ChaCha20Poly1305::new(&session.read_key.into())
+            .decrypt(
+                &nonce(&session.received.to_le_bytes()),
+                Payload {
+                    msg: &sealed,
+                    aad: &length,
+                },
+            )
+            .expect("frame decrypts");
+        session.received += 1;
+        self.buffer.extend(part);
+        true
+    }
+
+    fn request(&mut self, method: &str, path: &str, body: &[u8]) -> (u16, Vec<u8>) {
+        let head = format!(
+            "{method} {path} HTTP/1.1\r\nHost: test\r\nContent-Length: {}\r\n\r\n",
+            body.len()
+        );
+        self.send(&[head.as_bytes(), body].concat());
+        loop {
+            if let Some(end) = self.buffer.windows(4).position(|w| w == b"\r\n\r\n") {
+                let headers = String::from_utf8_lossy(&self.buffer[..end]).to_lowercase();
+                let status = headers.split_whitespace().nth(1).unwrap().parse().unwrap();
+                let length = headers
+                    .lines()
+                    .find_map(|l| l.strip_prefix("content-length:"))
+                    .map_or(0, |v| v.trim().parse().unwrap());
+                if self.buffer.len() >= end + 4 + length {
+                    let body = self.buffer[end + 4..end + 4 + length].to_vec();
+                    self.buffer.drain(..end + 4 + length);
+                    return (status, body);
+                }
+            }
+            assert!(self.receive(), "no response to {method} {path}");
+        }
+    }
+}
+
+fn write_body(server: &TestServer, field: &str, value: bool) -> Vec<u8> {
+    let mut characteristic = json!({ "aid": 1, "iid": server.power });
+    characteristic[field] = value.into();
+    serde_json::to_vec(&json!({ "characteristics": [characteristic] })).unwrap()
+}
+
+fn power_state(conn: &mut Conn, server: &TestServer) -> Value {
+    let (status, body) = conn.request("GET", &format!("/characteristics?id=1.{}", server.power), b"");
+    assert_eq!(status, 200);
+    serde_json::from_slice::<Value>(&body).unwrap()["characteristics"][0]["value"].clone()
+}
+
+#[test]
+fn unverified_requests_are_refused_and_change_nothing() {
+    let server = start_server("refused", true);
+    let read = format!("/characteristics?id=1.{}", server.power);
+    let write = write_body(&server, "value", true);
+    let list_pairings = tlv(&[(6, &[1]), (0, &[5])]);
+    let cases: [(&str, &str, &[u8]); 5] = [
+        ("GET", "/accessories", b""),
+        ("GET", &read, b""),
+        ("PUT", "/characteristics", &write),
+        ("POST", "/pairings", &list_pairings),
+        ("GET", "/no-such-route", b""),
+    ];
+    for (method, path, body) in cases {
+        let (status, response) = Conn::open(&server).request(method, path, body);
+        assert_eq!(status, 470, "{method} {path}");
+        assert_eq!(
+            serde_json::from_slice::<Value>(&response).unwrap(),
+            json!({ "status": -70401 })
+        );
+    }
+    assert_eq!(
+        server.writes.load(Ordering::SeqCst),
+        0,
+        "a refused write ran the callback"
+    );
+    assert_eq!(power_state(&mut Conn::verified(&server), &server), json!(false));
+}
+
+#[test]
+fn a_verified_controller_can_list_read_write_and_receive_events() {
+    let server = start_server("verified", true);
+    let mut watcher = Conn::verified(&server);
+    let (status, body) = watcher.request("GET", "/accessories", b"");
+    assert_eq!(status, 200);
+    assert!(serde_json::from_slice::<Value>(&body).unwrap()["accessories"][0]["services"].is_array());
+    assert_eq!(power_state(&mut watcher, &server), json!(false));
+    let (status, _) = watcher.request("PUT", "/characteristics", &write_body(&server, "ev", true));
+    assert_eq!(status, 204);
+
+    let mut writer = Conn::verified(&server);
+    let (status, _) = writer.request("PUT", "/characteristics", &write_body(&server, "value", true));
+    assert_eq!(status, 204);
+    assert_eq!(server.writes.load(Ordering::SeqCst), 1);
+    assert_eq!(power_state(&mut writer, &server), json!(true));
+
+    assert!(watcher.receive(), "no event arrived");
+    assert!(watcher.buffer.starts_with(b"EVENT/1.0 200 OK"));
+}
+
+#[test]
+fn a_refused_connection_receives_no_events() {
+    let server = start_server("events", true);
+    let mut stranger = Conn::open(&server);
+    let (status, _) = stranger.request("PUT", "/characteristics", &write_body(&server, "ev", true));
+    assert_eq!(status, 470);
+
+    let (status, _) = Conn::verified(&server).request("PUT", "/characteristics", &write_body(&server, "value", true));
+    assert_eq!(status, 204);
+
+    stranger.stream.set_read_timeout(Some(Duration::from_secs(1))).unwrap();
+    assert!(!stranger.receive(), "an unverified connection received an event");
+}
+
+#[test]
+fn pair_setup_and_identify_answer_as_before() {
+    let unpaired = start_server("unpaired", false);
+    let (status, body) = Conn::open(&unpaired).request("POST", "/pair-setup", &tlv(&[(6, &[1]), (0, &[0])]));
+    assert_eq!((status, tlv_value(&body, 7)), (200, None));
+    assert_eq!(Conn::open(&unpaired).request("POST", "/identify", b"").0, 204);
+
+    let paired = start_server("paired", true);
+    assert_eq!(Conn::open(&paired).request("POST", "/identify", b"").0, 400);
+}

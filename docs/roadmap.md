@@ -10,21 +10,13 @@ This file describes `main` as it is once the change carrying this version is mer
 Apple's current definitions, current stable Rust, and a small CI that can be trusted. The repository is a fork of
 `ewilken/hap-rs`.
 
-**Where it stands.** The foundation and the current HomeKit definitions (metadata 889) are done. The code builds and
-its tests pass. A review of the protocol code on 2026-12-23 found defects, the worst being that accessory endpoints
-do not require a verified session. **Until X1 is fixed, run this server only on a network where every device is
-trusted.** It has also not been paired with a real Apple device since pair setup moved to srp 0.6.
+**Where it stands.** The foundation and the current HomeKit definitions (metadata 889) are done. Accessory endpoints
+now answer only verified sessions. Other defects remain (phase 3), so keep the server on a trusted network. It has not
+been paired with a real Apple device since pair setup moved to srp 0.6.
 
-**Next action: X1, require a verified session** ([#8](https://github.com/james-stephenson/hap-rs/issues/8)).
-
-1. Branch `fix/require-verified-session`.
-2. Routing is in `Api::call` (`src/transport/http/server.rs`). The session's `controller_id` is set by
-   `EncryptedStream` (`src/transport/tcp.rs`) once pair verify succeeds, and is `None` before that.
-3. Write a failing test first: an unverified request to `/accessories` and to `/characteristics` (read and write) is
-   refused. `/pair-setup`, `/pair-verify` and unpaired `/identify` still work.
-4. Then X2 to X5 in order, then P1 (pair a real device):
-   `cargo run --example lightbulb`, add it in the Home app with code `111-22-333`, and switch the light. Pairing state
-   is kept in `./data` (ignored by git); delete it to start again.
+**Next action:** [#27](https://github.com/james-stephenson/hap-rs/issues/27), an aborted connection stops the whole
+server. The order of all work is in the pinned [status issue](https://github.com/james-stephenson/hap-rs/issues/37).
+Read an issue and make it ready, as [issues.md](issues.md) says, before starting it.
 
 ## Phases
 
@@ -64,7 +56,7 @@ Found by reading the code; write a test that shows each one before fixing it.
 
 | ID | Item | Status | Issue |
 | --- | --- | --- | --- |
-| X1 | Accessory and characteristic endpoints do not require a verified session | Next | [#8](https://github.com/james-stephenson/hap-rs/issues/8) |
+| X1 | Accessory and characteristic endpoints do not require a verified session | Done | [#8](https://github.com/james-stephenson/hap-rs/issues/8) |
 | X2 | Malformed input panics the TLV and pairing parsers; TLV decoding can drop a fragmented value | Planned | [#9](https://github.com/james-stephenson/hap-rs/issues/9) |
 | X3 | Pair setup is accepted when already paired, and concurrent setups are not refused | Planned | [#10](https://github.com/james-stephenson/hap-rs/issues/10) |
 | X4 | The pair setup retry limit is never reached: each new setup resets it, and it is per connection | Planned | [#11](https://github.com/james-stephenson/hap-rs/issues/11) |
