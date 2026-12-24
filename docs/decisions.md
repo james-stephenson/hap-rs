@@ -66,6 +66,11 @@ sha2 0.10, hkdf 0.12 and srp 0.6 belong together. Moving to the newest RustCrypt
   that connection, since a pause lets a client that keeps resetting slow the server for everyone. Reproducing these
   failures needs IPv6 on macOS (`tests/aborted_connections.rs` uses `::1`).
 
+## Build speed
+
+- **No debug info in the dev and test profiles** (#48). `line-tables-only` saved almost nothing. Checking the examples
+  instead of linking them was slower in one job, because it compiles the library a second time.
+
 ## Upstream
 
 Checked on 2026-12-23: `ewilken/hap-rs` `main` ended at `acf45bd` (April 2023), which this fork already contains.
