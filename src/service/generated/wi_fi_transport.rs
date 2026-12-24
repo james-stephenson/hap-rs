@@ -8,6 +8,7 @@ use crate::{
         HapCharacteristic,
 		current_transport::CurrentTransportCharacteristic,
 		wi_fi_capabilities::WiFiCapabilitiesCharacteristic,
+		preferred_wi_fi_list::PreferredWiFiListCharacteristic,
 		wi_fi_configuration_control::WiFiConfigurationControlCharacteristic,
 	},
     HapType,
@@ -32,6 +33,8 @@ pub struct WiFiTransportService {
 	/// Wi-Fi Capabilities characteristic (required).
 	pub wi_fi_capabilities: WiFiCapabilitiesCharacteristic,
 
+	/// Preferred Wi-Fi List characteristic (optional).
+	pub preferred_wi_fi_list: Option<PreferredWiFiListCharacteristic>,
 	/// Wi-Fi Configuration Control characteristic (optional).
 	pub wi_fi_configuration_control: Option<WiFiConfigurationControlCharacteristic>,
 }
@@ -44,7 +47,8 @@ impl WiFiTransportService {
             hap_type: HapType::WiFiTransport,
 			current_transport: CurrentTransportCharacteristic::new(id + 1 + 0, accessory_id),
 			wi_fi_capabilities: WiFiCapabilitiesCharacteristic::new(id + 1 + 1, accessory_id),
-			wi_fi_configuration_control: Some(WiFiConfigurationControlCharacteristic::new(id + 1 + 0 + 2, accessory_id)),
+			preferred_wi_fi_list: Some(PreferredWiFiListCharacteristic::new(id + 1 + 0 + 2, accessory_id)),
+			wi_fi_configuration_control: Some(WiFiConfigurationControlCharacteristic::new(id + 1 + 1 + 2, accessory_id)),
 			..Default::default()
         }
     }
@@ -115,6 +119,9 @@ impl HapService for WiFiTransportService {
 			&self.current_transport,
 			&self.wi_fi_capabilities,
 		];
+		if let Some(c) = &self.preferred_wi_fi_list {
+		    characteristics.push(c);
+		}
 		if let Some(c) = &self.wi_fi_configuration_control {
 		    characteristics.push(c);
 		}
@@ -127,6 +134,9 @@ impl HapService for WiFiTransportService {
 			&mut self.current_transport,
 			&mut self.wi_fi_capabilities,
 		];
+		if let Some(c) = &mut self.preferred_wi_fi_list {
+		    characteristics.push(c);
+		}
 		if let Some(c) = &mut self.wi_fi_configuration_control {
 		    characteristics.push(c);
 		}

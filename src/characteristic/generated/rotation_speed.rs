@@ -43,6 +43,7 @@ impl RotationSpeedCharacteristic {
 				Perm::PairedRead,
 				Perm::PairedWrite,
             ],
+			unit: Some(Unit::Percentage),
 			max_value: Some(100 as f32),
 			min_value: Some(0 as f32),
 			step_value: Some(1 as f32),

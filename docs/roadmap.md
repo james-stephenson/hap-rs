@@ -1,6 +1,6 @@
 # hap-rs roadmap
 
-**Updated:** 2026-12-23  **Source of record:** this file (`docs/roadmap.md`)  **Applies to:** hap 0.1.0-pre.15
+**Updated:** 2026-12-23  **Source of record:** this file (`docs/roadmap.md`)  **Applies to:** hap 0.1.0-pre.16
 **Status:** items marked **Done** are merged to `main`; everything else is planned. A pull request that changes the
 status of an item updates this file in the same change.
 
@@ -13,8 +13,8 @@ that can be trusted.
 | Phase | Theme | Main outcome | Status |
 | --- | --- | --- | --- |
 | 1 | Foundation: dependencies, CI and conventions | A clean tree with checks on every pull request | Done |
-| 2 | Current HomeKit definitions | Accessories are built from Apple's metadata as shipped today | Next |
-| 3 | Proof on real devices | Pairing and control are verified with Apple hardware | Planned |
+| 2 | Current HomeKit definitions | Accessories are built from Apple's metadata as shipped today | Done |
+| 3 | Proof on real devices | Pairing and control are verified with Apple hardware | Next |
 | 4 | Newer protocol stack | The newest crypto crates and hyper 1.x | Planned, partly blocked |
 | 5 | Housekeeping | The repository describes this fork, with less noise | Planned |
 
@@ -27,16 +27,17 @@ that can be trusted.
 | F3 | Enforce Conventional Commits; squash merges only (#3) | Done |
 | F4 | One Linux CI job on current stable Rust, with no nightly (#4) | Done |
 
-## 3. Phase 2: current HomeKit definitions
+## 3. Phase 2: current HomeKit definitions (Done)
 
 The generator reads `codegen/gen/system.json`, converted from the `plain-metadata.config` file that ships in macOS.
-The repository has version 886; macOS 27.2.1 ships version 889.
+The repository has version 889, as shipped in macOS 27.2.1. To import a later version, see
+[`codegen/gen/README.md`](../codegen/gen/README.md).
 
 | ID | Item | Status |
 | --- | --- | --- |
-| D1 | Import metadata 889: 7 new characteristics, the Proximity Control service, the HomePod category and 9 changed characteristics | Next |
-| D2 | Remove what Apple removed: the Tap Management service and the Crypto Hash, Tap Type and Token characteristics. This breaks code that uses them | Next |
-| D3 | Script the import, so the next metadata version is one command | Next |
+| D1 | Import metadata 889: 7 new characteristics, the Proximity Control service, the HomePod category and 9 changed characteristics | Done |
+| D2 | Remove what Apple removed: the Tap Management service and the Crypto Hash, Tap Type and Token characteristics. This breaks code that uses them | Done |
+| D3 | Script the import, so the next metadata version is one command | Done |
 
 ## 4. Phase 3: proof on real devices
 

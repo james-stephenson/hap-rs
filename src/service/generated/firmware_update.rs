@@ -8,6 +8,7 @@ use crate::{
         HapCharacteristic,
 		firmware_update_readiness::FirmwareUpdateReadinessCharacteristic,
 		firmware_update_status::FirmwareUpdateStatusCharacteristic,
+		firmware_update_protocol_list::FirmwareUpdateProtocolListCharacteristic,
 		matter_firmware_update_status::MatterFirmwareUpdateStatusCharacteristic,
 		staged_firmware_version::StagedFirmwareVersionCharacteristic,
 		supported_firmware_update_configuration::SupportedFirmwareUpdateConfigurationCharacteristic,
@@ -34,6 +35,8 @@ pub struct FirmwareUpdateService {
 	/// Firmware Update Status characteristic (required).
 	pub firmware_update_status: FirmwareUpdateStatusCharacteristic,
 
+	/// Firmware Update Protocol List characteristic (optional).
+	pub firmware_update_protocol_list: Option<FirmwareUpdateProtocolListCharacteristic>,
 	/// Matter Firmware Update Status characteristic (optional).
 	pub matter_firmware_update_status: Option<MatterFirmwareUpdateStatusCharacteristic>,
 	/// Staged Firmware Version characteristic (optional).
@@ -50,9 +53,10 @@ impl FirmwareUpdateService {
             hap_type: HapType::FirmwareUpdate,
 			firmware_update_readiness: FirmwareUpdateReadinessCharacteristic::new(id + 1 + 0, accessory_id),
 			firmware_update_status: FirmwareUpdateStatusCharacteristic::new(id + 1 + 1, accessory_id),
-			matter_firmware_update_status: Some(MatterFirmwareUpdateStatusCharacteristic::new(id + 1 + 0 + 2, accessory_id)),
-			staged_firmware_version: Some(StagedFirmwareVersionCharacteristic::new(id + 1 + 1 + 2, accessory_id)),
-			supported_firmware_update_configuration: Some(SupportedFirmwareUpdateConfigurationCharacteristic::new(id + 1 + 2 + 2, accessory_id)),
+			firmware_update_protocol_list: Some(FirmwareUpdateProtocolListCharacteristic::new(id + 1 + 0 + 2, accessory_id)),
+			matter_firmware_update_status: Some(MatterFirmwareUpdateStatusCharacteristic::new(id + 1 + 1 + 2, accessory_id)),
+			staged_firmware_version: Some(StagedFirmwareVersionCharacteristic::new(id + 1 + 2 + 2, accessory_id)),
+			supported_firmware_update_configuration: Some(SupportedFirmwareUpdateConfigurationCharacteristic::new(id + 1 + 3 + 2, accessory_id)),
 			..Default::default()
         }
     }
@@ -123,6 +127,9 @@ impl HapService for FirmwareUpdateService {
 			&self.firmware_update_readiness,
 			&self.firmware_update_status,
 		];
+		if let Some(c) = &self.firmware_update_protocol_list {
+		    characteristics.push(c);
+		}
 		if let Some(c) = &self.matter_firmware_update_status {
 		    characteristics.push(c);
 		}
@@ -141,6 +148,9 @@ impl HapService for FirmwareUpdateService {
 			&mut self.firmware_update_readiness,
 			&mut self.firmware_update_status,
 		];
+		if let Some(c) = &mut self.firmware_update_protocol_list {
+		    characteristics.push(c);
+		}
 		if let Some(c) = &mut self.matter_firmware_update_status {
 		    characteristics.push(c);
 		}

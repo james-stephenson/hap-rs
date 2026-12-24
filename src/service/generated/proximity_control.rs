@@ -6,20 +6,17 @@ use crate::{
     service::HapService,
     characteristic::{
         HapCharacteristic,
-		active::ActiveCharacteristic,
-		crypto_hash::CryptoHashCharacteristic,
-		tap_type::TapTypeCharacteristic,
-		token::TokenCharacteristic,
+		proximity_control_enabled::ProximityControlEnabledCharacteristic,
 	},
     HapType,
 };
 
-/// Tap Management service.
+/// Proximity Control service.
 #[derive(Debug, Default)]
-pub struct TapManagementService {
-    /// Instance ID of the Tap Management service.
+pub struct ProximityControlService {
+    /// Instance ID of the Proximity Control service.
     id: u64,
-    /// [`HapType`](HapType) of the Tap Management service.
+    /// [`HapType`](HapType) of the Proximity Control service.
     hap_type: HapType,
     /// When set to true, this service is not visible to user.
     hidden: bool,
@@ -28,33 +25,24 @@ pub struct TapManagementService {
     /// An array of numbers containing the instance IDs of the services that this service links to.
     linked_services: Vec<u64>,
 
-	/// Active characteristic (required).
-	pub active: ActiveCharacteristic,
-	/// Crypto Hash characteristic (required).
-	pub crypto_hash: CryptoHashCharacteristic,
-	/// Tap Type characteristic (required).
-	pub tap_type: TapTypeCharacteristic,
-	/// Token characteristic (required).
-	pub token: TokenCharacteristic,
+	/// Proximity Control Enabled characteristic (required).
+	pub proximity_control_enabled: ProximityControlEnabledCharacteristic,
 
 }
 
-impl TapManagementService {
-    /// Creates a new Tap Management service.
+impl ProximityControlService {
+    /// Creates a new Proximity Control service.
     pub fn new(id: u64, accessory_id: u64) -> Self {
         Self {
             id,
-            hap_type: HapType::TapManagement,
-			active: ActiveCharacteristic::new(id + 1 + 0, accessory_id),
-			crypto_hash: CryptoHashCharacteristic::new(id + 1 + 1, accessory_id),
-			tap_type: TapTypeCharacteristic::new(id + 1 + 2, accessory_id),
-			token: TokenCharacteristic::new(id + 1 + 3, accessory_id),
+            hap_type: HapType::ProximityControl,
+			proximity_control_enabled: ProximityControlEnabledCharacteristic::new(id + 1 + 0, accessory_id),
 			..Default::default()
         }
     }
 }
 
-impl HapService for TapManagementService {
+impl HapService for ProximityControlService {
     fn get_id(&self) -> u64 {
         self.id
     }
@@ -116,10 +104,7 @@ impl HapService for TapManagementService {
     fn get_characteristics(&self) -> Vec<&dyn HapCharacteristic> {
         #[allow(unused_mut)]
         let mut characteristics: Vec<&dyn HapCharacteristic> = vec![
-			&self.active,
-			&self.crypto_hash,
-			&self.tap_type,
-			&self.token,
+			&self.proximity_control_enabled,
 		];
 		characteristics
     }
@@ -127,16 +112,13 @@ impl HapService for TapManagementService {
     fn get_mut_characteristics(&mut self) -> Vec<&mut dyn HapCharacteristic> {
         #[allow(unused_mut)]
         let mut characteristics: Vec<&mut dyn HapCharacteristic> = vec![
-			&mut self.active,
-			&mut self.crypto_hash,
-			&mut self.tap_type,
-			&mut self.token,
+			&mut self.proximity_control_enabled,
 		];
 		characteristics
     }
 }
 
-impl Serialize for TapManagementService {
+impl Serialize for ProximityControlService {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         let mut state = serializer.serialize_struct("HapService", 5)?;
         state.serialize_field("iid", &self.get_id())?;

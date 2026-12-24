@@ -92,6 +92,8 @@ pub mod pairing;
 pub mod power_management;
 /// Protocol Information service definition.
 pub mod protocol_information;
+/// Proximity Control service definition.
+pub mod proximity_control;
 /// Security System service definition.
 pub mod security_system;
 /// Siri service definition.
@@ -112,8 +114,6 @@ pub mod stateful_programmable_switch;
 pub mod stateless_programmable_switch;
 /// Switch service definition.
 pub mod switch;
-/// Tap Management service definition.
-pub mod tap_management;
 /// Target Control service definition.
 pub mod target_control;
 /// Target Control Management service definition.

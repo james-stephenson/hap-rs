@@ -25,22 +25,23 @@ use crate::{
 };
 
 // TODO - re-check MaximumDataLength
-/// Crypto Hash characteristic.
+/// Proximity Control Enabled characteristic.
 #[derive(Debug, Default, Serialize)]
-pub struct CryptoHashCharacteristic(Characteristic<Vec<u8>>);
+pub struct ProximityControlEnabledCharacteristic(Characteristic<bool>);
 
-impl CryptoHashCharacteristic {
-    /// Creates a new Crypto Hash characteristic.
+impl ProximityControlEnabledCharacteristic {
+    /// Creates a new Proximity Control Enabled characteristic.
     pub fn new(id: u64, accessory_id: u64) -> Self {
         #[allow(unused_mut)]
-        let mut c = Self(Characteristic::<Vec<u8>> {
+        let mut c = Self(Characteristic::<bool> {
             id,
             accessory_id,
-            hap_type: HapType::CryptoHash,
-            format: Format::Tlv8,
+            hap_type: HapType::ProximityControlEnabled,
+            format: Format::Bool,
             perms: vec![
+				Perm::Events,
+				Perm::PairedRead,
 				Perm::PairedWrite,
-				Perm::WriteResponse,
             ],
             ..Default::default()
         });
@@ -58,7 +59,7 @@ impl CryptoHashCharacteristic {
 }
 
 #[async_trait]
-impl HapCharacteristic for CryptoHashCharacteristic {
+impl HapCharacteristic for ProximityControlEnabledCharacteristic {
     fn get_id(&self) -> u64 { HapCharacteristic::get_id(&self.0) }
 
     fn set_id(&mut self, id: u64) { HapCharacteristic::set_id(&mut self.0, id) }
@@ -150,24 +151,24 @@ impl HapCharacteristic for CryptoHashCharacteristic {
     fn set_pid(&mut self, pid: Option<u64>) { HapCharacteristic::set_pid(&mut self.0, pid) }
 }
 
-impl HapCharacteristicSetup for CryptoHashCharacteristic {
+impl HapCharacteristicSetup for ProximityControlEnabledCharacteristic {
     fn set_event_emitter(&mut self, event_emitter: Option<pointer::EventEmitter>) {
         HapCharacteristicSetup::set_event_emitter(&mut self.0, event_emitter)
     }
 }
 
-impl CharacteristicCallbacks<Vec<u8>> for CryptoHashCharacteristic {
-    fn on_read(&mut self, f: Option<impl OnReadFn<Vec<u8>>>) { CharacteristicCallbacks::on_read(&mut self.0, f) }
+impl CharacteristicCallbacks<bool> for ProximityControlEnabledCharacteristic {
+    fn on_read(&mut self, f: Option<impl OnReadFn<bool>>) { CharacteristicCallbacks::on_read(&mut self.0, f) }
 
-    fn on_update(&mut self, f: Option<impl OnUpdateFn<Vec<u8>>>) { CharacteristicCallbacks::on_update(&mut self.0, f) }
+    fn on_update(&mut self, f: Option<impl OnUpdateFn<bool>>) { CharacteristicCallbacks::on_update(&mut self.0, f) }
 }
 
-impl AsyncCharacteristicCallbacks<Vec<u8>> for CryptoHashCharacteristic {
-    fn on_read_async(&mut self, f: Option<impl OnReadFuture<Vec<u8>>>) {
+impl AsyncCharacteristicCallbacks<bool> for ProximityControlEnabledCharacteristic {
+    fn on_read_async(&mut self, f: Option<impl OnReadFuture<bool>>) {
         AsyncCharacteristicCallbacks::on_read_async(&mut self.0, f)
     }
 
-    fn on_update_async(&mut self, f: Option<impl OnUpdateFuture<Vec<u8>>>) {
+    fn on_update_async(&mut self, f: Option<impl OnUpdateFuture<bool>>) {
         AsyncCharacteristicCallbacks::on_update_async(&mut self.0, f)
     }
 }

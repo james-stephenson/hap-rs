@@ -7,11 +7,11 @@ use crate::{
     characteristic::{
         HapCharacteristic,
 		active::ActiveCharacteristic,
+		recording_audio_active::RecordingAudioActiveCharacteristic,
 		selected_camera_recording_configuration::SelectedCameraRecordingConfigurationCharacteristic,
 		supported_audio_recording_configuration::SupportedAudioRecordingConfigurationCharacteristic,
 		supported_camera_recording_configuration::SupportedCameraRecordingConfigurationCharacteristic,
 		supported_video_recording_configuration::SupportedVideoRecordingConfigurationCharacteristic,
-		recording_audio_active::RecordingAudioActiveCharacteristic,
 	},
     HapType,
 };
@@ -32,17 +32,17 @@ pub struct CameraRecordingManagementService {
 
 	/// Active characteristic (required).
 	pub active: ActiveCharacteristic,
-	/// Selected Camera Recording Configuration characteristic (required).
-	pub selected_camera_recording_configuration: SelectedCameraRecordingConfigurationCharacteristic,
-	/// Supported Audio Recording Configuration characteristic (required).
-	pub supported_audio_recording_configuration: SupportedAudioRecordingConfigurationCharacteristic,
-	/// Supported Camera Recording Configuration characteristic (required).
-	pub supported_camera_recording_configuration: SupportedCameraRecordingConfigurationCharacteristic,
-	/// Supported Video Recording Configuration characteristic (required).
-	pub supported_video_recording_configuration: SupportedVideoRecordingConfigurationCharacteristic,
 
 	/// recording audio active characteristic (optional).
 	pub recording_audio_active: Option<RecordingAudioActiveCharacteristic>,
+	/// Selected Camera Recording Configuration characteristic (optional).
+	pub selected_camera_recording_configuration: Option<SelectedCameraRecordingConfigurationCharacteristic>,
+	/// Supported Audio Recording Configuration characteristic (optional).
+	pub supported_audio_recording_configuration: Option<SupportedAudioRecordingConfigurationCharacteristic>,
+	/// Supported Camera Recording Configuration characteristic (optional).
+	pub supported_camera_recording_configuration: Option<SupportedCameraRecordingConfigurationCharacteristic>,
+	/// Supported Video Recording Configuration characteristic (optional).
+	pub supported_video_recording_configuration: Option<SupportedVideoRecordingConfigurationCharacteristic>,
 }
 
 impl CameraRecordingManagementService {
@@ -52,11 +52,11 @@ impl CameraRecordingManagementService {
             id,
             hap_type: HapType::CameraRecordingManagement,
 			active: ActiveCharacteristic::new(id + 1 + 0, accessory_id),
-			selected_camera_recording_configuration: SelectedCameraRecordingConfigurationCharacteristic::new(id + 1 + 1, accessory_id),
-			supported_audio_recording_configuration: SupportedAudioRecordingConfigurationCharacteristic::new(id + 1 + 2, accessory_id),
-			supported_camera_recording_configuration: SupportedCameraRecordingConfigurationCharacteristic::new(id + 1 + 3, accessory_id),
-			supported_video_recording_configuration: SupportedVideoRecordingConfigurationCharacteristic::new(id + 1 + 4, accessory_id),
-			recording_audio_active: Some(RecordingAudioActiveCharacteristic::new(id + 1 + 0 + 5, accessory_id)),
+			recording_audio_active: Some(RecordingAudioActiveCharacteristic::new(id + 1 + 0 + 1, accessory_id)),
+			selected_camera_recording_configuration: Some(SelectedCameraRecordingConfigurationCharacteristic::new(id + 1 + 1 + 1, accessory_id)),
+			supported_audio_recording_configuration: Some(SupportedAudioRecordingConfigurationCharacteristic::new(id + 1 + 2 + 1, accessory_id)),
+			supported_camera_recording_configuration: Some(SupportedCameraRecordingConfigurationCharacteristic::new(id + 1 + 3 + 1, accessory_id)),
+			supported_video_recording_configuration: Some(SupportedVideoRecordingConfigurationCharacteristic::new(id + 1 + 4 + 1, accessory_id)),
 			..Default::default()
         }
     }
@@ -125,12 +125,20 @@ impl HapService for CameraRecordingManagementService {
         #[allow(unused_mut)]
         let mut characteristics: Vec<&dyn HapCharacteristic> = vec![
 			&self.active,
-			&self.selected_camera_recording_configuration,
-			&self.supported_audio_recording_configuration,
-			&self.supported_camera_recording_configuration,
-			&self.supported_video_recording_configuration,
 		];
 		if let Some(c) = &self.recording_audio_active {
+		    characteristics.push(c);
+		}
+		if let Some(c) = &self.selected_camera_recording_configuration {
+		    characteristics.push(c);
+		}
+		if let Some(c) = &self.supported_audio_recording_configuration {
+		    characteristics.push(c);
+		}
+		if let Some(c) = &self.supported_camera_recording_configuration {
+		    characteristics.push(c);
+		}
+		if let Some(c) = &self.supported_video_recording_configuration {
 		    characteristics.push(c);
 		}
 		characteristics
@@ -140,12 +148,20 @@ impl HapService for CameraRecordingManagementService {
         #[allow(unused_mut)]
         let mut characteristics: Vec<&mut dyn HapCharacteristic> = vec![
 			&mut self.active,
-			&mut self.selected_camera_recording_configuration,
-			&mut self.supported_audio_recording_configuration,
-			&mut self.supported_camera_recording_configuration,
-			&mut self.supported_video_recording_configuration,
 		];
 		if let Some(c) = &mut self.recording_audio_active {
+		    characteristics.push(c);
+		}
+		if let Some(c) = &mut self.selected_camera_recording_configuration {
+		    characteristics.push(c);
+		}
+		if let Some(c) = &mut self.supported_audio_recording_configuration {
+		    characteristics.push(c);
+		}
+		if let Some(c) = &mut self.supported_camera_recording_configuration {
+		    characteristics.push(c);
+		}
+		if let Some(c) = &mut self.supported_video_recording_configuration {
 		    characteristics.push(c);
 		}
 		characteristics
