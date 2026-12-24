@@ -15,7 +15,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 OWNER = "james-stephenson"
-REPOS = ("homebase-rs", "atlassian-gateway", "hap-rs", "intellifire-homekit")
+REPOS = ("homebase-rs", "atlassian-gateway", "hap-rs", "intellifire-homekit", "rust-template")
 SHARED = (
     ".githooks/commit-msg",
     ".githooks/pre-push",
