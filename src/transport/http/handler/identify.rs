@@ -3,10 +3,10 @@ use hyper::{Body, Response, StatusCode, Uri};
 use serde_json::json;
 
 use crate::{
-    pointer,
-    transport::http::{handler::JsonHandlerExt, json_response, status_response, Status},
     HapType,
     Result,
+    pointer,
+    transport::http::{Status, handler::JsonHandlerExt, json_response, status_response},
 };
 
 pub struct Identify;

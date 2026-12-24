@@ -1,16 +1,16 @@
 use hyper::{
-    header::{CONTENT_LENGTH, CONTENT_TYPE},
     Body,
     Response,
     StatusCode,
+    header::{CONTENT_LENGTH, CONTENT_TYPE},
 };
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    characteristic::{Format, Perm, Unit},
     Error,
     HapType,
     Result,
+    characteristic::{Format, Perm, Unit},
 };
 
 mod handler;

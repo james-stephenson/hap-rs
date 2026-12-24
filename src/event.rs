@@ -1,4 +1,4 @@
-use futures::future::{join_all, BoxFuture};
+use futures::future::{BoxFuture, join_all};
 use log::debug;
 use serde_json::Value;
 use std::fmt::Debug;

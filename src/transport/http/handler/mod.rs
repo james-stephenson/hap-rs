@@ -2,11 +2,11 @@ use futures::future::{BoxFuture, FutureExt};
 use hyper::{self, Body, Response, StatusCode, Uri};
 
 use crate::{
+    Error,
+    Result,
     pointer,
     tlv::{self, Encodable},
     transport::http::{status_response, tlv_response},
-    Error,
-    Result,
 };
 
 pub mod accessories;

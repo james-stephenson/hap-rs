@@ -3,7 +3,7 @@ use futures::{
     future::{self, BoxFuture, Future, FutureExt, TryFutureExt},
     lock::Mutex,
 };
-use hyper::{server::conn::Http, service::Service, Body, Method, Request, Response, StatusCode};
+use hyper::{Body, Method, Request, Response, StatusCode, server::conn::Http, service::Service};
 use log::{debug, error, info};
 use std::{
     net::SocketAddr,
@@ -14,29 +14,29 @@ use std::{
 use tokio::net::TcpListener;
 
 use crate::{
+    Error,
+    Result,
     event::Event,
     pointer,
     transport::{
         http::{
+            EventObject,
             event_response,
             handler::{
+                HandlerExt,
+                JsonHandler,
+                TlvHandler,
                 accessories::Accessories,
                 characteristics::{GetCharacteristics, UpdateCharacteristics},
                 identify::Identify,
                 pair_setup::PairSetup,
                 pair_verify::PairVerify,
                 pairings::Pairings,
-                HandlerExt,
-                JsonHandler,
-                TlvHandler,
             },
             status_response,
-            EventObject,
         },
         tcp::{EncryptedStream, Session, StreamWrapper},
     },
-    Error,
-    Result,
 };
 
 struct Handlers {

@@ -7,15 +7,15 @@ use log::{error, info};
 use std::sync::Arc;
 
 use crate::{
+    BonjourStatusFlag,
+    Result,
     accessory::HapAccessory,
     config::Config,
     event::{Event, EventEmitter},
     pointer,
     server::Server,
-    storage::{accessory_database::AccessoryDatabase, Storage},
+    storage::{Storage, accessory_database::AccessoryDatabase},
     transport::{http::server::Server as HttpServer, mdns::MdnsResponder},
-    BonjourStatusFlag,
-    Result,
 };
 
 /// HAP Server via TCP/IP.
@@ -37,13 +37,13 @@ impl IpServer {
     /// use tokio;
     ///
     /// use hap::{
-    ///     accessory::{lightbulb::LightbulbAccessory, AccessoryCategory, AccessoryInformation},
-    ///     server::{IpServer, Server},
-    ///     storage::{FileStorage, Storage},
     ///     Config,
     ///     MacAddress,
     ///     Pin,
     ///     Result,
+    ///     accessory::{AccessoryCategory, AccessoryInformation, lightbulb::LightbulbAccessory},
+    ///     server::{IpServer, Server},
+    ///     storage::{FileStorage, Storage},
     /// };
     ///
     /// #[tokio::main]
