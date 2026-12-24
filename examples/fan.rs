@@ -1,10 +1,7 @@
 use tokio;
 
 use hap::{
-    Config,
-    MacAddress,
-    Pin,
-    Result,
+    Config, MacAddress, Pin, Result,
     accessory::{AccessoryCategory, AccessoryInformation, fan::FanAccessory},
     server::{IpServer, Server},
     storage::{FileStorage, Storage},
@@ -12,10 +9,13 @@ use hap::{
 
 #[tokio::main]
 async fn main() -> Result<()> {
-    let fan = FanAccessory::new(1, AccessoryInformation {
-        name: "Acme Fan".into(),
-        ..Default::default()
-    })?;
+    let fan = FanAccessory::new(
+        1,
+        AccessoryInformation {
+            name: "Acme Fan".into(),
+            ..Default::default()
+        },
+    )?;
 
     let mut storage = FileStorage::current_dir().await?;
 

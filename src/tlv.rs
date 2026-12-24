@@ -259,7 +259,9 @@ impl From<ed25519_dalek::SignatureError> for Error {
 pub type Container = Vec<Value>;
 
 impl Encodable for Container {
-    fn encode(self) -> Vec<u8> { encode(self.into_iter().map(|v| v.as_tlv()).collect::<Vec<_>>()) }
+    fn encode(self) -> Vec<u8> {
+        encode(self.into_iter().map(|v| v.as_tlv()).collect::<Vec<_>>())
+    }
 }
 
 pub struct ErrorContainer {
@@ -268,9 +270,13 @@ pub struct ErrorContainer {
 }
 
 impl ErrorContainer {
-    pub fn new(step: u8, error: Error) -> ErrorContainer { ErrorContainer { step, error } }
+    pub fn new(step: u8, error: Error) -> ErrorContainer {
+        ErrorContainer { step, error }
+    }
 }
 
 impl Encodable for ErrorContainer {
-    fn encode(self) -> Vec<u8> { vec![Value::State(self.step), Value::Error(self.error)].encode() }
+    fn encode(self) -> Vec<u8> {
+        vec![Value::State(self.step), Value::Error(self.error)].encode()
+    }
 }

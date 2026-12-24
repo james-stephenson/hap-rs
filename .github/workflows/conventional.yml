@@ -18,16 +18,14 @@ jobs:
   conventional:
     name: conventional
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ github.event.pull_request.head.sha }}
           fetch-depth: 0
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
       - name: Install commitlint
-        run: npm install --no-save --no-audit --no-fund @commitlint/cli@19 @commitlint/config-conventional@19
+        run: npm install --no-save --no-audit --no-fund @commitlint/cli@21 @commitlint/config-conventional@21
       # Only the PR's own commits are checked, so history from before the convention never fails a PR.
       - name: Commits
         env:

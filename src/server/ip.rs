@@ -7,8 +7,7 @@ use log::{error, info};
 use std::sync::Arc;
 
 use crate::{
-    BonjourStatusFlag,
-    Result,
+    BonjourStatusFlag, Result,
     accessory::HapAccessory,
     config::Config,
     event::{Event, EventEmitter},
@@ -231,9 +230,13 @@ impl Server for IpServer {
         Box::pin(handle)
     }
 
-    fn config_pointer(&self) -> pointer::Config { self.config.clone() }
+    fn config_pointer(&self) -> pointer::Config {
+        self.config.clone()
+    }
 
-    fn storage_pointer(&self) -> pointer::Storage { self.storage.clone() }
+    fn storage_pointer(&self) -> pointer::Storage {
+        self.storage.clone()
+    }
 
     async fn add_accessory<A: HapAccessory + 'static>(&self, accessory: A) -> Result<pointer::Accessory> {
         let aid = accessory.get_id();

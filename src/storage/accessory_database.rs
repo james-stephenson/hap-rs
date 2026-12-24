@@ -5,8 +5,7 @@ use log::debug;
 use serde_json::json;
 
 use crate::{
-    Error,
-    Result,
+    Error, Result,
     accessory::HapAccessory,
     characteristic::Perm,
     pointer,

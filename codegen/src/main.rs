@@ -623,7 +623,9 @@ fn array_length_helper(
     Ok(())
 }
 
-fn shorten_uuid(id: &str) -> String { id.trim_start_matches('0').to_owned() }
+fn shorten_uuid(id: &str) -> String {
+    id.trim_start_matches('0').to_owned()
+}
 
 fn snake_case_helper(
     h: &Helper,
@@ -1532,21 +1534,14 @@ fn main() {
 
 /// Formats the generated examples with the repository's rustfmt.toml, as CI checks them.
 ///
-/// The generated library code is listed under `ignore` in rustfmt.toml, but the examples are not: they are meant to
-/// be read and copied. The template already follows the import order, so this mainly wraps lines that exceed
-/// `max_width`. rustfmt.toml uses unstable options, which need a nightly toolchain.
+/// The generated library code is excluded with `#[rustfmt::skip]`, but the examples are not: they are meant to be
+/// read and copied. The template already follows the import order, so this mainly wraps lines that exceed
+/// `max_width`.
 fn format_examples(paths: &[String]) {
-    let status = Command::new("rustfmt")
-        .args(["+nightly", "--edition", "2021"])
-        .args(paths)
-        .status();
+    let status = Command::new("rustfmt").args(["--edition", "2021"]).args(paths).status();
     match status {
         Ok(status) if status.success() => {},
         Ok(status) => panic!("rustfmt failed on the generated examples ({})", status),
-        Err(err) => panic!(
-            "could not run `rustfmt +nightly` on the generated examples ({}); install it with `rustup toolchain \
-             install nightly --component rustfmt`",
-            err
-        ),
+        Err(err) => panic!("could not run rustfmt on the generated examples ({})", err),
     }
 }
