@@ -1,6 +1,6 @@
 # Issue standard
 
-**Status:** adopted by the owner on 2026-12-24. **Applies to:** homebase-rs, atlassian-gateway, hap-rs and intellifire-homekit. Each repository keeps an identical copy of this file and of the others listed in `.github/check_shared.py`. A change to one is made in all four and merged together, and `python3 .github/check_shared.py` shows whether they still agree. Commands that differ by repository (test, lint, live checks) stay in its `CONTRIBUTING.md`.
+**Status:** adopted by the owner on 2026-12-24. **Applies to:** the repositories listed in `.github/check_shared.py`, and every repository started from rust-template. Each repository keeps an identical copy of this file and of the others listed in `.github/check_shared.py`. A change to one is made in all of them and merged together, and `python3 .github/check_shared.py` shows whether they still agree. Commands that differ by repository (test, lint, live checks) stay in its `CONTRIBUTING.md`.
 
 "Must" is a rule. "Should" is a rule that may be broken when the issue says why.
 
@@ -214,7 +214,7 @@ A decision that was closed without this is opened again. When the result of an e
 
 ### New faults
 
-If work turns up another fault, it is filed as a new issue. It is not added to the scope of the open one. A fault in one of the other three repositories is filed there.
+If work turns up another fault, it is filed as a new issue. It is not added to the scope of the open one. A fault in another repository is filed there.
 
 ## 10. Definition of done
 
