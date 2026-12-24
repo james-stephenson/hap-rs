@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Check GitHub issues against docs/issues.md. The required sections are read from that file (section 6).
 
-  check_issues.py [NUMBER ...]                              issues that exist; every open issue when no number is given
+  check_issues.py [NUMBER ...]                              issues that exist; without a number every open issue,
+                                                            and decisions that were closed but not recorded
   check_issues.py --draft FILE --title TITLE --labels A,B   a body that is not filed yet
   check_issues.py --template TYPE                           print an empty body
   check_issues.py --pull-request                            the issues named by the description in $BODY
@@ -117,7 +118,13 @@ def links(description):
     return closes, refs, none.group(1).strip() if none else None
 
 
-def check_link(issue, closes, required):
+def recorded(number, folder):
+    """Whether docs/decisions.md in this folder names the issue."""
+    path = Path(folder) / "docs/decisions.md"
+    return path.is_file() and re.search(rf"#{number}\b", path.read_text(encoding="utf-8")) is not None
+
+
+def check_link(issue, closes, required, is_recorded=False):
     """Return why this pull request must not be merged for the issue it names."""
     labels = [x["name"] for x in issue["labels"]]
     if "/pull/" in issue["url"]:
@@ -129,6 +136,11 @@ def check_link(issue, closes, required):
         problems.append("has the label needs-detail: fill in its sections, then remove the label")
     if closes and "blocked" in labels:
         problems.append("is blocked: remove the label if that is over, or say `Refs` instead of `Closes`")
+    if closes and "decision" in labels:
+        if not dict(sections(issue["body"])).get("Decision"):
+            problems.append("is a decision without an answer: put it in the issue under `## Decision`")
+        if not is_recorded:
+            problems.append("is a decision that docs/decisions.md does not name: record it there in this pull request")
     return problems
 
 
@@ -143,7 +155,7 @@ def check_pull_request(description, required):
         return False
     ok = True
     for n in closes + refs:
-        problems = check_link(gh_json("issue", "view", str(n), "--json", FIELDS), n in closes, required)
+        problems = check_link(gh_json("issue", "view", str(n), "--json", FIELDS), n in closes, required, recorded(n, Path.cwd()))
         for p in problems:
             print(f"::error::#{n} {p}")
         if not problems:
@@ -247,12 +259,24 @@ def self_test(required):
         if not (got == [] if expect is None else len(got) == 1 and expect in got[0]):
             failed += 1
             print(f"FAIL {name}: {got}")
+    answered = body("decision") + "\n\n## Decision\nYes, on 2026-12-24."
+    asks = {**issue, "title": "Should it?", "labels": [{"name": "decision"}]}
+    for name, text, closes, in_docs, expect in (
+        ("closes a recorded decision", answered, True, True, []),
+        ("closes a decision without a record", answered, True, False, ["does not name"]),
+        ("closes a decision without an answer", body("decision"), True, True, ["without an answer"]),
+        ("refers to an open decision", body("decision"), False, False, []),
+    ):
+        got = check_link({**asks, "body": text}, closes, required, in_docs)
+        if len(got) != len(expect) or not all(e in g for e, g in zip(expect, got)):
+            failed += 1
+            print(f"FAIL {name}: {got}")
     held = {**issue, "labels": [{"name": "task"}, {"name": "blocked"}], "body": body("task", **{"Depends on": "#2"})}
     for closes, expect in ((True, 1), (False, 0)):
         if len(check_link(held, closes, required)) != expect:
             failed += 1
             print(f"FAIL a blocked issue, closes={closes}")
-    total = len(cases) + len(texts) + len(gates) + 2
+    total = len(cases) + len(texts) + len(gates) + 6
     print(f"{total - failed} of {total} passed")
     return failed == 0
 
@@ -273,7 +297,12 @@ def main():
     if a.pull_request:
         return 0 if check_pull_request(os.environ.get("BODY"), required) else 1
     if a.template:
-        filled = {"Acceptance": "- [ ] ", "Cause": "Suspected: ", "Reproduce": "1. ", "Depends on": "None"}
+        accept = "- [ ] "
+        if a.template == "decision":
+            accept += ("The answer is in this issue under `## Decision`\n"
+                       "- [ ] Issues that follow from it are filed\n"
+                       "- [ ] `docs/decisions.md` records it, in the pull request that closes this issue")
+        filled = {"Acceptance": accept, "Cause": "Suspected: ", "Reproduce": "1. ", "Depends on": "None"}
         print("\n\n".join(f"## {n}\n{filled.get(n, '')}".rstrip("\n") for n in required[a.template]))
         return 0
     if a.draft:
@@ -288,6 +317,13 @@ def main():
     else:
         issues = gh_json("issue", "list", "--state", "open", "--limit", "1000", "--json", FIELDS)
     bad = waiting = 0
+    if not a.numbers:
+        for i in gh_json("issue", "list", "--state", "closed", "--label", "decision", "--limit", "1000",
+                         "--json", "number,title,stateReason"):
+            if i["stateReason"] == "COMPLETED" and not recorded(i["number"], ROOT):
+                bad += 1
+                print(f"#{i['number']} {i['title']}\n  - was closed, but docs/decisions.md does not name it: "
+                      "open it again (docs/issues.md, section 9)")
     for i in sorted(issues, key=lambda x: x["number"]):
         labels = [x["name"] for x in i["labels"]]
         problems = check(i["title"], labels, i["body"], i["milestone"], required)
