@@ -22,7 +22,7 @@
     },
     ".github/release.py": {
       "from": "base-template",
-      "sha256": "f935cb82bf3c81a56a019318f2fdfcf09ccc5211a8d38c7ea81b89821a7bb43d"
+      "sha256": "e57a373eaf52b30760494826b16dba4bb6c8f9b481810a85375c530d3635ecf6"
     },
     ".github/setup_repo.py": {
       "from": "base-template",
@@ -30,7 +30,7 @@
     },
     ".github/template.py": {
       "from": "base-template",
-      "sha256": "89e507f9898d92c0375531811a42a3a30fd13231ea246dab182234c91af16a0b"
+      "sha256": "d9ff7a0206527d04647756bff3b984874b03f09897fb02cab60fd56aa7815ebc"
     },
     ".github/workflows/conventional.yml": {
       "from": "base-template",
@@ -38,7 +38,7 @@
     },
     ".github/workflows/release.yml": {
       "from": "base-template",
-      "sha256": "ca1d9437c2e8737f8b6a14dcdeaa0242e4f6b21c8bb14d2e60acb09346ffd814"
+      "sha256": "3eda2f705df56ecc2681953c5030582a3c7ab8ec49a39b61603efddbeb3e836c"
     },
     "commitlint.config.mjs": {
       "from": "base-template",
@@ -50,11 +50,15 @@
     },
     "docs/releases.md": {
       "from": "base-template",
-      "sha256": "093fe94d4bb870cc0a5f1696dc38c9f817d971f577bd81958771df5225f567be"
+      "sha256": "f4e43e7500c002a146645d0eed26feaba10935226b94b27af79edb55880605e8"
     },
     "docs/templates.md": {
       "from": "base-template",
-      "sha256": "734d37a95e22d29fbbbf07ab2d0c9e4a953973afbed298f69227e613b9234ce7"
+      "sha256": "cc0e425209a8fa05e6594c6f5de811a64914dcc23270c3a6b922afc93e99f8ba"
+    },
+    "scripts/release-target.sh": {
+      "from": "rust-template",
+      "sha256": "f26d82dbdbcd0ce6c416fb948013c1637255d40ed3870400139c5ea1c5c7fdc3"
     }
   },
   "sections": {
@@ -67,7 +71,7 @@
     },
     "CONTRIBUTING.md": {
       "base-template": "b5c362c62c27507fd01451b39c306b766a3826d8a07bf579f08e10484add7a1f",
-      "rust-template": "9398f4453c926a242013a84aea3c8fc5991d24a174eb773d1d2670a1f160a8fb"
+      "rust-template": "553d8b630d476c6c59a067ad26863fa9f07f519251444cc0cd26da257dcdb298"
     }
   },
   "starter": {

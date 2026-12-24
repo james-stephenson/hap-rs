@@ -1,11 +1,11 @@
 # The template of this repository. See docs/templates.md.
 [parent]
 repository = "james-stephenson/rust-template"
-version = "0.2.0"
+version = "0.3.0"
 
-# Files that this repository keeps for itself, with the reason. See docs/templates.md.
 [exceptions]
 ".github/workflows/ci.yml" = "follows current stable Rust, has the job semver, and runs without Clippy (#19) and Cargo.lock (#18) for now; see docs/decisions.md"
 "rust-toolchain.toml" = "the toolchain is not pinned: current stable Rust only, see docs/decisions.md"
 "deny.toml" = "cargo deny is not run before Cargo.lock is committed (#18)"
 "clippy.toml" = "Clippy is not run before its warnings are cleared (#19)"
+"scripts/release-targets.txt" = "this is a library, so a release has no programs"

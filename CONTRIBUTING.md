@@ -60,6 +60,16 @@ cargo test --workspace --locked
 
 A pull request that changes only documentation, `.github/`, `.githooks/` or `commitlint.config.mjs` needs none of these, and CI skips them.
 
+## Rust code
+
+- **`cargo fmt` decides the format,** without settings of our own. It follows the [Rust style guide](https://doc.rust-lang.org/stable/style-guide/): 4 spaces, lines of 100 characters, block indent and trailing commas. What the tool leaves open is written as the guide says.
+- **Files are where Cargo looks for them** ([package layout](https://doc.rust-lang.org/cargo/guide/project-layout.html)): `src/lib.rs` and `src/main.rs`, more programs in `src/bin/`, and `tests/`, `examples/` and `benches/` next to `src/`. Then `Cargo.toml` needs no paths. A program, test or example of several files is a folder with a `main.rs`.
+- **Names:** programs, tests, examples and benchmarks are `kebab-case`, and modules `snake_case`. A name that someone uses already is not changed for this.
+- **In a workspace** each package is a folder in `crates/`, and versions and lints are set once, in the `Cargo.toml` at the top.
+- **`Cargo.toml` follows the guide too:** `[package]` first with `name` and `version` at its top and `description` at its end; the other sections sorted by name; an empty line between sections and none inside.
+- A library explains its public items, and its errors are types. `unwrap` is for tests, and a panic is for a fault in the program and not for bad input.
+- `unsafe` is forbidden. A repository that cannot do without it allows it in one module, with the reason beside it.
+
 ## Dependencies
 
 - Versions go in `[workspace.dependencies]`. `Cargo.lock` is committed.
