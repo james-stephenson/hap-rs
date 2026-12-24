@@ -1,15 +1,15 @@
 use serde::ser::{Serialize, SerializeStruct, Serializer};
 
 use crate::{
+    HapType,
+    Result,
     accessory::{AccessoryInformation, HapAccessory},
     service::{
+        HapService,
         accessory_information::AccessoryInformationService,
         lock_management::LockManagementService,
         lock_mechanism::LockMechanismService,
-        HapService,
     },
-    HapType,
-    Result,
 };
 
 /// Lock Accessory.

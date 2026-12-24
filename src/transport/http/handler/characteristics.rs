@@ -1,23 +1,23 @@
 use futures::future::{BoxFuture, FutureExt};
-use hyper::{body::Buf, Body, Response, StatusCode, Uri};
+use hyper::{Body, Response, StatusCode, Uri, body::Buf};
 use log::error;
 use std::collections::HashMap;
 use url::form_urlencoded;
 
 use crate::{
+    Error,
+    Result,
     pointer,
     transport::http::{
-        handler::JsonHandlerExt,
-        json_response,
-        status_response,
         CharacteristicResponseBody,
         ReadResponseObject,
         Status,
         WriteObject,
         WriteResponseObject,
+        handler::JsonHandlerExt,
+        json_response,
+        status_response,
     },
-    Error,
-    Result,
 };
 
 pub struct GetCharacteristics;

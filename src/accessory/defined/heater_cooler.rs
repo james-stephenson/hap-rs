@@ -1,10 +1,10 @@
 use serde::ser::{Serialize, SerializeStruct, Serializer};
 
 use crate::{
-    accessory::{AccessoryInformation, HapAccessory},
-    service::{accessory_information::AccessoryInformationService, heater_cooler::HeaterCoolerService, HapService},
     HapType,
     Result,
+    accessory::{AccessoryInformation, HapAccessory},
+    service::{HapService, accessory_information::AccessoryInformationService, heater_cooler::HeaterCoolerService},
 };
 
 /// Heater-Cooler Accessory.

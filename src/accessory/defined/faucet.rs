@@ -2,11 +2,11 @@ use futures::executor;
 use serde::ser::{Serialize, SerializeStruct, Serializer};
 
 use crate::{
-    accessory::{AccessoryInformation, HapAccessory},
-    characteristic::HapCharacteristic,
-    service::{accessory_information::AccessoryInformationService, valve::ValveService, HapService},
     HapType,
     Result,
+    accessory::{AccessoryInformation, HapAccessory},
+    characteristic::HapCharacteristic,
+    service::{HapService, accessory_information::AccessoryInformationService, valve::ValveService},
 };
 
 /// Faucet Accessory.

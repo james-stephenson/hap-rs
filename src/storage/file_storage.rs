@@ -11,7 +11,7 @@ use std::{
 use tokio::task::spawn_blocking;
 use uuid::Uuid;
 
-use crate::{pairing::Pairing, storage::Storage, Config, Error, Result};
+use crate::{Config, Error, Result, pairing::Pairing, storage::Storage};
 
 /// [`FileStorage`](FileStorage) is an implementor of the [`Storage`](Storage) trait that stores data to the file
 /// system.
@@ -235,7 +235,7 @@ impl Storage for FileStorage {
 mod tests {
     use super::*;
 
-    use crate::{pairing::Permissions, BonjourStatusFlag};
+    use crate::{BonjourStatusFlag, pairing::Permissions};
 
     /// Ensure we can write a [`Config`](Config), then a shorter one, without corrupting data.
     #[tokio::test]

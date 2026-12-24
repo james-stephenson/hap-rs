@@ -1,14 +1,17 @@
-use chacha20poly1305::{aead::{AeadInPlace, KeyInit}, ChaCha20Poly1305};
+use chacha20poly1305::{
+    ChaCha20Poly1305,
+    aead::{AeadInPlace, KeyInit},
+};
 use futures::future::{BoxFuture, FutureExt};
 use generic_array::GenericArray;
-use hyper::{body::Buf, Body};
+use hyper::{Body, body::Buf};
 use log::{debug, info};
 use num::BigUint;
-use rand::{rngs::OsRng, TryRngCore};
-use sha2::{digest::Digest, Sha512};
+use rand::{TryRngCore, rngs::OsRng};
+use sha2::{Sha512, digest::Digest};
 use signature::Signer;
 use srp::{
-    client::{srp_private_key, SrpClient},
+    client::{SrpClient, srp_private_key},
     groups::G_3072,
     server::{SrpServer, UserRecord},
     types::SrpGroup,
@@ -275,8 +278,14 @@ async fn handle_exchange(
 
                 let sub_tlv = tlv::decode(&decrypted_data);
                 let device_pairing_id = sub_tlv.get(&(Type::Identifier as u8)).ok_or(tlv::Error::Unknown)?;
-                let (pub_key, _) = sub_tlv.get(&(Type::PublicKey as u8)).ok_or(tlv::Error::Unknown)?.as_chunks::<32>();
-                let sig = sub_tlv.get(&(Type::Signature as u8)).ok_or(tlv::Error::Unknown)?.as_slice();
+                let (pub_key, _) = sub_tlv
+                    .get(&(Type::PublicKey as u8))
+                    .ok_or(tlv::Error::Unknown)?
+                    .as_chunks::<32>();
+                let sig = sub_tlv
+                    .get(&(Type::Signature as u8))
+                    .ok_or(tlv::Error::Unknown)?
+                    .as_slice();
 
                 let device_ltpk = ed25519_dalek::VerifyingKey::from_bytes(&pub_key[0])?;
                 let device_signature = ed25519_dalek::Signature::from_slice(&sig)?;
@@ -341,8 +350,11 @@ async fn handle_exchange(
 
                 let mut encrypted_data = Vec::new();
                 encrypted_data.extend_from_slice(&encoded_sub_tlv);
-                let auth_tag =
-                    aead.encrypt_in_place_detached(GenericArray::from_slice(&nonce).as_0_14(), &[], &mut encrypted_data)?;
+                let auth_tag = aead.encrypt_in_place_detached(
+                    GenericArray::from_slice(&nonce).as_0_14(),
+                    &[],
+                    &mut encrypted_data,
+                )?;
                 encrypted_data.extend(&auth_tag);
 
                 event_emitter

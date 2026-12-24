@@ -1,10 +1,11 @@
 use handlebars::{Context, Handlebars, Helper, Output, RenderContext, RenderError, Renderable};
 use serde::{Deserialize, Serialize};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use std::{
     collections::HashMap,
     fs::{self, File},
     io::Write,
+    process::Command,
 };
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -1246,13 +1247,13 @@ static EXAMPLE: &'static str = "\
 use tokio;
 
 use hap::{
-    accessory::{AccessoryCategory, AccessoryInformation, {{snake_case service.DefaultDescription}}::{{pascal_case service.DefaultDescription}}Accessory},
-    server::{IpServer, Server},
-    storage::{FileStorage, Storage},
     Config,
     MacAddress,
     Pin,
     Result,
+    accessory::{AccessoryCategory, AccessoryInformation, {{snake_case service.DefaultDescription}}::{{pascal_case service.DefaultDescription}}Accessory},
+    server::{IpServer, Server},
+    storage::{FileStorage, Storage},
 };
 
 #[tokio::main]
@@ -1491,6 +1492,7 @@ fn main() {
     fs::create_dir_all(&accessory_base_path).unwrap();
     let mut service_names = vec![];
     let mut accessory_names = vec![];
+    let mut example_paths = vec![];
     for s in &metadata.sorted_services {
         let mut required_characteristics = Vec::new();
         let mut optional_characteristics = Vec::new();
@@ -1550,6 +1552,7 @@ fn main() {
                 example_path.push_str(".rs");
                 let mut example_file = File::create(&example_path).unwrap();
                 example_file.write_all(example.as_bytes()).unwrap();
+                example_paths.push(example_path);
             }
 
             accessory_names.push(json!({ "name": s.name.clone(), "file_name": service_file_name }));
@@ -1565,4 +1568,27 @@ fn main() {
         .unwrap();
     let mut accessory_mod_file = File::create(&format!("{}mod.rs", accessory_base_path)).unwrap();
     accessory_mod_file.write_all(accessory_mod.as_bytes()).unwrap();
+
+    format_examples(&example_paths);
+}
+
+/// Formats the generated examples with the repository's rustfmt.toml, as CI checks them.
+///
+/// The generated library code is listed under `ignore` in rustfmt.toml, but the examples are not: they are meant to
+/// be read and copied. The template already follows the import order, so this mainly wraps lines that exceed
+/// `max_width`. rustfmt.toml uses unstable options, which need a nightly toolchain.
+fn format_examples(paths: &[String]) {
+    let status = Command::new("rustfmt")
+        .args(["+nightly", "--edition", "2021"])
+        .args(paths)
+        .status();
+    match status {
+        Ok(status) if status.success() => {},
+        Ok(status) => panic!("rustfmt failed on the generated examples ({})", status),
+        Err(err) => panic!(
+            "could not run `rustfmt +nightly` on the generated examples ({}); install it with `rustup toolchain \
+             install nightly --component rustfmt`",
+            err
+        ),
+    }
 }

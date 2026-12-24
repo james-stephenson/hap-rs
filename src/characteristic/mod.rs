@@ -2,14 +2,14 @@ use async_trait::async_trait;
 use erased_serde::serialize_trait_object;
 use futures::future::BoxFuture;
 use serde::{
-    ser::{SerializeStruct, Serializer},
     Deserialize,
     Serialize,
+    ser::{SerializeStruct, Serializer},
 };
 use serde_json::json;
 use std::fmt;
 
-use crate::{event::Event, pointer, Error, HapType, Result};
+use crate::{Error, HapType, Result, event::Event, pointer};
 
 mod generated;
 

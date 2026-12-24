@@ -1,10 +1,13 @@
-use chacha20poly1305::{aead::{AeadInPlace, KeyInit}, ChaCha20Poly1305};
+use chacha20poly1305::{
+    ChaCha20Poly1305,
+    aead::{AeadInPlace, KeyInit},
+};
 use futures::{
     channel::oneshot,
     future::{BoxFuture, FutureExt},
 };
 use generic_array::GenericArray;
-use hyper::{body::Buf, Body};
+use hyper::{Body, body::Buf};
 use log::{debug, info};
 use signature::{Signer, Verifier};
 use std::str;
@@ -172,7 +175,8 @@ async fn handle_start(
 
     let mut encrypted_data = Vec::new();
     encrypted_data.extend_from_slice(&encoded_sub_tlv);
-    let auth_tag = aead.encrypt_in_place_detached(GenericArray::from_slice(&nonce).as_0_14(), &[], &mut encrypted_data)?;
+    let auth_tag =
+        aead.encrypt_in_place_detached(GenericArray::from_slice(&nonce).as_0_14(), &[], &mut encrypted_data)?;
     encrypted_data.extend(&auth_tag);
 
     info!("pair verify M2: sending verify start response");
@@ -216,7 +220,10 @@ async fn handle_finish(
             let device_pairing_id = sub_tlv.get(&(Type::Identifier as u8)).ok_or(tlv::Error::Unknown)?;
             debug!("raw device pairing ID: {:?}", &device_pairing_id);
 
-            let sig = sub_tlv.get(&(Type::Signature as u8)).ok_or(tlv::Error::Unknown)?.as_slice();
+            let sig = sub_tlv
+                .get(&(Type::Signature as u8))
+                .ok_or(tlv::Error::Unknown)?
+                .as_slice();
             let device_signature = ed25519_dalek::Signature::from_slice(&sig)?;
             debug!("device signature: {:?}", &device_signature);
 

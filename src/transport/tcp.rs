@@ -1,18 +1,18 @@
 use byteorder::{ByteOrder, LittleEndian};
 use bytes::{Buf, BytesMut};
 use chacha20poly1305::{
+    ChaCha20Poly1305,
     aead::{AeadInPlace, KeyInit},
-    ChaCha20Poly1305
 };
 use generic_array::GenericArray;
 
 use futures::{
+    Stream,
     channel::{
         mpsc::{self, UnboundedReceiver, UnboundedSender},
         oneshot,
     },
     io::Error,
-    Stream,
 };
 use log::{debug, error};
 use std::{
@@ -509,7 +509,12 @@ fn decrypt_chunk(
 
     let mut buffer = Vec::new();
     buffer.extend_from_slice(data);
-    aead.decrypt_in_place_detached(GenericArray::from_slice(&nonce).as_0_14(), aad, &mut buffer, GenericArray::from_slice(&auth_tag).as_0_14())?;
+    aead.decrypt_in_place_detached(
+        GenericArray::from_slice(&nonce).as_0_14(),
+        aad,
+        &mut buffer,
+        GenericArray::from_slice(&auth_tag).as_0_14(),
+    )?;
 
     Ok(buffer)
 }

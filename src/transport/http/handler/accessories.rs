@@ -3,9 +3,9 @@ use hyper::{Body, Response, StatusCode, Uri};
 use log::info;
 
 use crate::{
+    Result,
     pointer,
     transport::http::{handler::JsonHandlerExt, json_response},
-    Result,
 };
 
 pub struct Accessories;
