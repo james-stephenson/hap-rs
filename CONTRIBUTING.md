@@ -46,6 +46,14 @@ cargo test --workspace
 `cargo run -p hap-codegen`. Change the templates in `codegen/src/main.rs` rather than
 the generated files.
 
+## Issues
+
+Issues follow [`docs/issues.md`](docs/issues.md). Check a draft before filing it and an issue before starting it:
+`python3 .github/check_issues.py --help`.
+
+This repository is a fork, and `gh` uses the upstream repository by default. Always pass `-R james-stephenson/hap-rs`
+to `gh issue` and `gh pr`, or the text is posted upstream.
+
 ## Keeping docs/ in step
 
 Plans, state and decisions live in [`docs/`](docs/README.md), and every pull request leaves them true as of its own

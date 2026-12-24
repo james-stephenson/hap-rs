@@ -1,0 +1,211 @@
+# Issue standard
+
+**Status:** adopted by the owner on 2026-12-24. **Applies to:** homebase-rs, atlassian-gateway, hap-rs and intellifire-homekit. Each repository keeps an identical copy of this file and of `.github/check_issues.py`; a change is made in all four. Commands that differ by repository (test, lint, live checks) stay in its `CONTRIBUTING.md`.
+
+"Must" is a rule. "Should" is a rule that may be broken when the issue says why.
+
+## 1. The test every issue has to pass
+
+Someone who has only the repository and the issue can do the work and prove it is finished, without asking a question and without reading a chat, a comment or a file on someone's machine.
+
+## 2. Where each fact lives
+
+Each fact has one home. Everything else links to it.
+
+| Fact | Home |
+| --- | --- |
+| Whether work is open, blocked or done | The issue |
+| What is wrong or wanted, and how it is proven done | The issue body |
+| The order of work | The pinned status issue, one per repository |
+| Which phase an item belongs to | The milestone |
+| Design that spans several issues | A file in `docs/`, linked from the issue |
+| A decision that was made, and why | `docs/decisions.md` |
+| Steps that every change follows | `CONTRIBUTING.md` |
+
+A roadmap explains the phases and the design. If it disagrees with an issue about what is open or done, the issue is right. New status columns must not be added to a roadmap, because two copies of a status disagree sooner or later. A copy of an issue body must not be kept in `docs/` for the same reason.
+
+## 3. Types
+
+Every issue has exactly one type label. Choose with the first question that is answered yes.
+
+| Order | Question | Label |
+| --- | --- | --- |
+| 1 | Does the owner have to choose before anyone can act? | `decision` |
+| 2 | Is the output an answer, not a change? | `experiment` |
+| 3 | Does the product do something other than what its documentation, its specification or a protocol says? | `bug` |
+| 4 | Will a user or a calling tool see a new or different behavior, including speed or output size? | `feature` |
+| 5 | Anything else: tests, documentation, dependencies, refactoring, CI, releases | `task` |
+
+Two cases that cause arguments:
+
+- A missing capability is a `feature`, even when its absence is annoying. It is a `bug` only if something promised it.
+- A flaky or failing test is a `bug` when the product is at fault and a `task` when only the test is. If that is unknown, it is a `bug` until shown otherwise.
+
+One more label, `status`, belongs only to the pinned status issue. There are no tracking issues for documents: an issue that nothing can close must not exist.
+
+## 4. Other labels
+
+| Label | Meaning | Rule |
+| --- | --- | --- |
+| `needs-detail` | The issue does not meet section 6 | Work must not start |
+| `blocked` | It cannot start yet | The body names the issue or event under "Depends on" |
+| `deferred` | A choice was made to wait | The body names the condition that reopens it |
+| `P1`, `P2`, `P3` | Severity of a bug | Every bug has exactly one; no other type has one |
+
+Severity is about harm, not about order. Order comes from the status issue.
+
+| Severity | Use when |
+| --- | --- |
+| `P1` | Data loss, a security hole, a crash of the service, or a report of success for something that failed |
+| `P2` | A wrong or misleading result, or a feature that cannot be used without a workaround |
+| `P3` | Noise, cosmetic faults, or a fault with an easy workaround |
+
+## 5. Titles
+
+- One line of at most 72 characters that makes sense in a list, with no other context. It must not be cut off with an ellipsis.
+- No type prefix (`Bug:`), because the label says it.
+- No item code (`HP3`, `X1`, `K (W3)`). The issue number is the identifier. A code from an older document goes in the body as `Former ID: HP3`.
+
+| Type | Form | Example |
+| --- | --- | --- |
+| `bug` | What goes wrong, in the present tense | `git pr reports a push that failed` |
+| `feature` | Verb first | `Return a short job result instead of the whole command` |
+| `task` | Verb first | `Commit Cargo.lock` |
+| `experiment` | A question | `Does Claude Desktop prompt on every read-only call?` |
+| `decision` | A question | `Should main require the CI checks?` |
+
+## 6. Ready: what the body must contain
+
+An issue is ready when every section for its type is filled in, as a `##` heading. If a section does not apply, write "None" and the reason. Until then it carries `needs-detail`. The checker reads this table.
+
+| Type | Required sections, in this order |
+| --- | --- |
+| `bug` | Problem, Observed, Reproduce, Actual, Expected, Cause, Acceptance, Tests, Out of scope, Depends on |
+| `feature` | Problem, Proposal, Acceptance, Tests, Out of scope, Depends on |
+| `task` | Goal, Scope, Acceptance, Tests, Out of scope, Depends on |
+| `experiment` | Question, Informs, Method, Time limit, Acceptance, Depends on |
+| `decision` | Question, Options, Recommendation, If nobody answers, Acceptance |
+
+What goes in the sections that are most often weak:
+
+- **Problem.** Who is affected and what it costs them. Not the solution.
+- **Observed.** Version or commit, date, operating system, and how often (for example "3 of 5 runs").
+- **Reproduce.** Numbered steps, or a test that can be pasted and run. If it cannot be reproduced, say so and list what was tried.
+- **Cause.** Starts with "Confirmed" or "Suspected", and names the file and function. A guess is never written as a fact.
+- **Proposal.** The behavior, with exact names of parameters, defaults and error messages.
+- **Informs.** The issues whose content depends on the answer.
+- **Options.** Each with its cost and what is given up.
+- **If nobody answers.** What happens by default. A decision never waits without a stated default.
+
+A suggested fix for a bug goes under Cause. Extra sections are allowed after the required ones.
+
+Rules for the whole body:
+
+- It stands alone. A link may add depth, but the acceptance criteria are always in the issue. "See the specification" is not acceptance.
+- Later findings are edited into the body. A comment may say what changed, but the body stays correct by itself.
+- Links to a file in the repository point to a heading or a commit, not to a whole file.
+- It contains no secrets, no personal data, no meeting content and no paths from someone's machine.
+
+## 7. Acceptance criteria
+
+- Each is a checkbox that a person who did not do the work can answer with yes or no.
+- Each names something that can be observed: a command and its result, a number with its limit, an error code, a file.
+- Each criterion about behavior has a matching entry under Tests.
+- At least one says what must still work or must be refused.
+- An exact outcome is stated. "Refuses or reports" is two outcomes; choose one.
+
+| Do not write | Write |
+| --- | --- |
+| Clippy is clean | `cargo clippy --all-targets -- -D warnings` exits 0 |
+| Bad input is refused | It returns HTTP 400 with code `invalid_target`, and nothing is written |
+| The test is stable under load | It passes 20 of 20 runs while `yes` runs on every core |
+| Fixtures are clean | `python scripts/fixtures.py check` exits 0 |
+| Works as expected, handles errors, is fast | The result, the error or the number that is meant |
+
+## 8. Size
+
+- One issue is one outcome, closed by one pull request.
+- Split it when the title needs "and", when two parts could ship on separate days, or when it is expected to take more than one working session.
+- Work that needs several issues is grouped by a milestone. A large issue in a later phase may wait with `needs-detail` and is split before its phase starts.
+
+## 9. Life of an issue
+
+1. **Filed** with a type label and a milestone (`Backlog` when no phase fits). It has `needs-detail` unless it is ready.
+2. **Ready** when section 6 is met. `needs-detail` is removed.
+3. **Ordered** by adding it to the pinned status issue.
+4. **Started** only if it is ready, not blocked, and next in order. A comment names the branch, so two sessions do not take the same issue.
+5. **Closed** in one of these ways:
+
+| Outcome | How |
+| --- | --- |
+| Work is merged | The pull request says `Closes #N`, with the real number |
+| Experiment is finished | The result is written into the body, then the issue is closed as completed |
+| Decision is made | It is recorded in `docs/decisions.md`, then the issue is closed as completed |
+| Will not be done, is not a fault, or is replaced | Closed as not planned, with a comment that gives the reason or the replacing number |
+| Same as another | Closed as a duplicate of that number |
+
+If work turns up another fault, it is filed as a new issue. It is not added to the scope of the open one. A fault in one of the other three repositories is filed there.
+
+## 10. Definition of done
+
+The steps that apply to every change live in `CONTRIBUTING.md` and must not be copied into issues. The body holds only what is particular to that issue.
+
+## 11. Security faults in a public repository
+
+hap-rs is public. A new fault that lets someone bypass authentication, crash the service from the network or read private data is reported through a private security advisory. It becomes a public issue when the fix is released.
+
+## 12. Checking
+
+`.github/check_issues.py` needs Python 3 and `gh`. It checks what a program can: the title, the labels, the milestone, the required sections and leftover placeholders. Whether a criterion is any good is still for a person to judge.
+
+```sh
+python3 .github/check_issues.py --template bug                                  # an empty body to fill in
+python3 .github/check_issues.py --draft body.md --title "..." --labels bug,P2   # before filing: must pass
+python3 .github/check_issues.py 12 13                                           # issues that exist
+python3 .github/check_issues.py                                                 # every open issue
+```
+
+Run it on the draft before filing an issue, and on the issue before starting work on it.
+
+## 13. A complete example
+
+Title: `Health output of agw leaves out the write scope`. Labels: `bug`, `P2`.
+
+```markdown
+## Problem
+A person cannot tell from `agw health --details` whether a gateway is limited to
+the sandbox space, so a live test can be pointed at the everyday gateway by mistake.
+
+## Observed
+- Version or commit: main on 2026-12-24
+- Date and system: 2026-12-24, macOS
+- How often: always
+
+## Reproduce
+1. Start a gateway with `API_WRITE_SCOPE_SPACES=SANDBOX`.
+2. Run `agw health --details`.
+
+## Actual
+There is no `write_scope` in the output.
+
+## Expected
+`write_scope` is shown with `active` and `spaces`, as `/v1/health/details` returns it.
+
+## Cause
+Confirmed: `c_health` in `clients/agw/agw` copies a fixed list of keys, and
+`write_scope` is not in it. The server already returns the value.
+
+## Acceptance
+- [ ] With a scope set, the output has `write_scope.active: true` and the space keys
+- [ ] With no scope, the output has `write_scope.active: false`
+- [ ] The other keys in the output are unchanged
+
+## Tests
+- Unit test of `c_health` for both states.
+
+## Out of scope
+Changing the server response.
+
+## Depends on
+None
+```
