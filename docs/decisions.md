@@ -18,7 +18,8 @@ the issue number ([issues.md](issues.md), section 9).
   deletion are refused. No approving review is required, since there is one maintainer. Up to date is required because
   CI does not run on `main`. Renaming either job means updating the protection settings with it.
 - **Releases are immutable** (decided 2026-12-24). Once published, a release's assets and tag cannot be changed, and
-  the tag name cannot be used again. Create a release as a draft, attach everything, then publish.
+  the tag name cannot be used again. The Release workflow makes a draft, attaches everything, then publishes
+  ([releases.md](releases.md)). Tags up to v0.1.0-pre.10 are from the original project.
 
 ## Toolchain and CI
 

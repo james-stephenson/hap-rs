@@ -2,6 +2,7 @@
 Title: a Conventional Commits header for the whole change, e.g. `feat(codegen): import HomeKit metadata 889`.
 It becomes the squash-merge commit. Branch: `<type>/<kebab-case>`. Every section below must be filled in;
 the `conventional` check fails on an empty one.
+The title decides the next version: `feat` for a feature, `!` before the colon for a breaking change (docs/releases.md).
 If nothing about the project's state or decisions changes, add a line: `Docs: no state change`.
 -->
 

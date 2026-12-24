@@ -1,0 +1,79 @@
+# Release standard
+
+**Status:** adopted by the owner on 2026-12-24. This file is the same in every repository listed in `.github/check_shared.py`.
+
+## Make a release
+
+On GitHub: **Actions**, **Release**, **Run workflow**. Or `gh workflow run release.yml -R OWNER/NAME`. That is all; nothing is done on anyone's machine.
+
+- **Version** can stay empty. It is then decided from the commits.
+- **Preview** shows the version, the files and the notes in the summary of the run, and changes nothing.
+
+The workflow writes the version and the changelog, builds the files, opens a pull request, runs its checks, merges it, tags the commit on `main` and publishes the release. A failure before the merge leaves `main` as it was. After a failure, correct the cause and run it again.
+
+## Version
+
+[Semantic Versioning](https://semver.org), decided from the [Conventional Commits](https://www.conventionalcommits.org) since the last release:
+
+| Commits | From 1.0 | Below 1.0 |
+| --- | --- | --- |
+| A breaking change (`feat!:` or `BREAKING CHANGE:`) | major | minor |
+| `feat` | minor | minor |
+| Anything else | patch | patch |
+
+A breaking change is one after which someone who uses this has to change something: a removed or renamed command, tool, parameter, setting or public item, a different default or output that a program reads, or a higher minimum version of something it needs. When in doubt, it is breaking.
+
+- The version is in one place in the code: `Cargo.toml`, or `__version__` of a Python package. Anything else that shows it is written by `scripts/release-version.sh`.
+- A pre-release has a suffix with a number, such as `1.0.0-rc.1`. The next one counts up. To leave the pre-releases, type the version.
+- `1.0.0` says that others can rely on the interface. It is typed by the owner and never decided from commits.
+
+This is enforced:
+
+| Rule | Where |
+| --- | --- |
+| Only a release changes the version in the code | `conventional`, on every pull request |
+| The title of a pull request does not promise less than its commits: `!` for a breaking change, `feat` for a feature. Only the title reaches `main`, and it decides the next version | `conventional`, on every pull request |
+| A typed version is valid, is new, comes after the last one, and is not too low for the changes since | The Release workflow |
+| The branch, the code, the tag and the release have the same version | The Release workflow |
+
+## Tags
+
+- The name is `v` and the version: `v1.2.3`, `v1.2.3-rc.1`. There are no other version tags, and none that move, such as `latest` or `v1`.
+- A tag is annotated, and points at the commit on `main` whose code has that version.
+- Only the Release workflow makes a version tag. The push hook refuses one that was made by hand.
+- A tag is never moved, deleted or used twice. A mistake is corrected by the next version.
+- Every version tag has a release, and every release has a tag.
+
+## Files
+
+| File | In |
+| --- | --- |
+| `NAME-VERSION-source.tar.gz` | Every release |
+| `SHA256SUMS`, with every other file | Every release |
+| `NAME-VERSION-TARGET.tar.gz`, one for each kind of computer, with the target as Rust names it | A release with programs |
+| `NAME-VERSION.EXTENSION`, such as `agw-mcp-1.2.3.pyz` | A release with files that run on every computer |
+
+`scripts/release-files.sh VERSION` builds what a repository ships and leaves it in `dist/`. Without that script a release has the source only. A file is never added to a published release, or replaced.
+
+## Notes
+
+`CHANGELOG.md` has one section for each version, newest first, and the release shows the same text:
+
+```markdown
+## 1.2.0 (2026-12-24)
+
+What matters to someone who uses this, in a few sentences. Say what they have to do, if anything.
+
+### Breaking changes
+### Features
+### Fixes
+### Other changes
+```
+
+- The lists are made from the commit titles, so write a title for the person who reads the notes.
+- Text that is worth more than a title goes under `## Unreleased` in the pull request that makes the change. The release moves it to the top of its section. The section may be missing when there is nothing to add.
+- The release adds how to install, from `docs/install.md` when there is one, the files with their checksums, and a link to every change since the release before.
+
+## Published releases do not change
+
+Immutable releases are on in every repository: after publishing, GitHub refuses a change to the tag and the files.

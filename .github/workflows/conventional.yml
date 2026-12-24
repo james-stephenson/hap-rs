@@ -1,20 +1,27 @@
 name: conventional
 
 # Enforces Conventional Commits on every PR: each commit and the title (commitlint, config-conventional), the
-# branch name (<type>/<kebab-case> or release/vX.Y.Z), and a filled-in description. Title, branch and body reach
-# the scripts as environment variables, never interpolated into the script, so they can't inject commands.
+# branch name (<type>/<kebab-case> or release/vX.Y.Z), and a filled-in description. They are read from GitHub into files
+# and variables, never interpolated into a script, so they can't inject commands. Reading them also means that running the
+# job again sees a corrected description. The Release workflow starts this by hand for its own pull request.
 # This file is the same in every repository listed in .github/check_shared.py.
 on:
   pull_request:
     types: [opened, edited, synchronize, reopened]
+  workflow_dispatch:
+    inputs:
+      pull_request:
+        description: Number of the pull request
+        required: true
 
 permissions:
   contents: read
   issues: read
+  pull-requests: read
 
 # A newer push or edit makes the earlier check pointless. Each job is billed per started minute.
 concurrency:
-  group: conventional-${{ github.event.pull_request.number }}
+  group: conventional-${{ github.event.pull_request.number || inputs.pull_request }}
   cancel-in-progress: true
 
 jobs:
@@ -25,6 +32,17 @@ jobs:
       run:
         working-directory: repo
     steps:
+      - name: Read the pull request
+        working-directory: .
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          NUMBER: ${{ github.event.pull_request.number || inputs.pull_request }}
+        run: |
+          gh api "repos/$REPO/pulls/$NUMBER" > "$RUNNER_TEMP/pull.json"
+          jq -r .title "$RUNNER_TEMP/pull.json" > "$RUNNER_TEMP/title"
+          jq -r '.body // ""' "$RUNNER_TEMP/pull.json" > "$RUNNER_TEMP/body"
+          jq -r '"HEAD=\(.head.sha)\nBASE=\(.base.sha)\nBRANCH=\(.head.ref)\nBASE_REF=\(.base.ref)"' "$RUNNER_TEMP/pull.json" >> "$GITHUB_ENV"
       # actions/checkout initializes a SHA-1 repository and then fetches into it, which fails for a SHA-256
       # repository ("couldn't find remote ref <64-hex id>"). A plain clone takes the object format from GitHub.
       # The token goes in a one-off header, so it is never stored in the clone's config.
@@ -33,7 +51,6 @@ jobs:
         env:
           TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
-          HEAD: ${{ github.event.pull_request.head.sha }}
         run: |
           auth="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 | tr -d '\n')"
           git -c http.extraheader="$auth" clone --quiet --no-checkout "https://github.com/$REPO.git" repo
@@ -45,17 +62,10 @@ jobs:
       - name: Install commitlint
         run: npm install --no-save --no-audit --no-fund @commitlint/cli@21 @commitlint/config-conventional@21
       - name: Commits
-        env:
-          BASE: ${{ github.event.pull_request.base.sha }}
-          HEAD: ${{ github.event.pull_request.head.sha }}
         run: npx commitlint --from "$BASE" --to "$HEAD" --verbose
       - name: Title
-        env:
-          TITLE: ${{ github.event.pull_request.title }}
-        run: printf '%s\n' "$TITLE" | npx commitlint --verbose
+        run: npx commitlint --verbose < "$RUNNER_TEMP/title"
       - name: Branch name
-        env:
-          BRANCH: ${{ github.head_ref }}
         run: |
           types='build|chore|ci|docs|feat|fix|perf|refactor|revert|style|test'
           if [[ "$BRANCH" =~ ^release/v[0-9]+\.[0-9]+\.[0-9]+(-[a-z0-9.]+)?$ ]] || [[ "$BRANCH" =~ ^($types)/[a-z0-9]+(-[a-z0-9]+)*$ ]]; then
@@ -64,36 +74,32 @@ jobs:
             echo "::error::branch '$BRANCH' must be <type>/<kebab-case> (types: ${types//|/, }) or release/vX.Y.Z"
             exit 1
           fi
+      # The version changes only in a release, and the title must not promise less than the commits (docs/releases.md).
+      - name: Semantic Versioning
+        run: |
+          # A branch from before the script existed has none, so take the one of the base branch.
+          [ -f .github/release.py ] || git show "origin/$BASE_REF:.github/release.py" > .github/release.py
+          python3 .github/release.py check --base "$BASE" --branch "$BRANCH" --title "$(cat "$RUNNER_TEMP/title")" --body-file "$RUNNER_TEMP/body"
       - name: Description
-        env:
-          BODY: ${{ github.event.pull_request.body }}
-        run: python3 .github/check_pr_body.py
+        run: BODY="$(cat "$RUNNER_TEMP/body")" python3 .github/check_pr_body.py
       # hap-rs keeps its plan in docs/ and changes it with the code (see its docs/README.md).
       - name: Docs in step
         if: github.event.repository.name == 'hap-rs'
-        env:
-          BASE: ${{ github.event.pull_request.base.sha }}
-          HEAD: ${{ github.event.pull_request.head.sha }}
-          BODY: ${{ github.event.pull_request.body }}
         run: |
-          if git diff --quiet "$BASE...$HEAD" -- docs/ && ! printf '%s\n' "$BODY" | grep -q '^Docs: no state change'; then
+          if git diff --quiet "$BASE...$HEAD" -- docs/ && ! grep -q '^Docs: no state change' "$RUNNER_TEMP/body"; then
             echo "::error::nothing under docs/ changed; update it, or add the line 'Docs: no state change' to the description"
             exit 1
           fi
       - name: Shared files
-        env:
-          BASE: ${{ github.event.pull_request.base.sha }}
         run: python3 .github/check_shared.py --changed "$BASE"
       # The issue is read live, so correct it and run the job again. The script and the standard come from the base
       # branch, so a pull request cannot loosen its own check; its own copy is used only until the base has this one.
       - name: Issue
         env:
-          BASE_REF: ${{ github.base_ref }}
-          BODY: ${{ github.event.pull_request.body }}
           GH_TOKEN: ${{ github.token }}
         run: |
           src="origin/$BASE_REF"
           git show "$src:.github/check_issues.py" | grep -q -- '--pull-request' || src=HEAD
           dir="$(mktemp -d)"
           git archive "$src" .github/check_issues.py docs/issues.md | tar -x -C "$dir"
-          python3 "$dir/.github/check_issues.py" --pull-request
+          BODY="$(cat "$RUNNER_TEMP/body")" python3 "$dir/.github/check_issues.py" --pull-request
