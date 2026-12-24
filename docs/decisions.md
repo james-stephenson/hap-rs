@@ -23,8 +23,9 @@ the issue number ([issues.md](issues.md), section 9).
 
 ## Toolchain and CI
 
-- **Current stable Rust only.** No beta or nightly, locally or in CI. `rustfmt.toml` holds stable options only, and
-  generated modules are excluded with `#[rustfmt::skip]` where they are declared (the `ignore` option is
+- **Current stable Rust only.** No beta or nightly, locally or in CI. The format is the default Rust style
+  (changed 2026-12-24; before, lines had 120 characters), so `rustfmt.toml` names only the edition of the style. Generated
+  modules are excluded with `#[rustfmt::skip]` where they are declared (the `ignore` option is
   nightly-only).
 - **CI is small on purpose.** One Linux job (format check and `cargo test --workspace`) plus the `conventional`
   check. No macOS or Windows runners. A direct push to `main` is refused.

@@ -44,7 +44,9 @@ impl JsonHandlerExt for GetCharacteristics {
                     queries.insert(key.into(), val.into());
                 }
                 let (f_meta, f_perms, f_type, f_ev) = check_flags(&queries);
-                let q_id = queries.get("id").ok_or(Error::HttpStatus(StatusCode::BAD_REQUEST))?;
+                let q_id = queries
+                    .get("id")
+                    .ok_or(Error::HttpStatus(StatusCode::BAD_REQUEST))?;
                 let ids = q_id.split(',').collect::<Vec<&str>>();
                 for id in ids {
                     let id_pair = id.split('.').collect::<Vec<&str>>();
@@ -66,10 +68,11 @@ impl JsonHandlerExt for GetCharacteristics {
                                 res_object.value = None;
                             }
                             if res_object.ev.is_some() {
-                                res_object.ev = Some(event_subscriptions.lock().await.contains(&(aid, iid)));
+                                res_object.ev =
+                                    Some(event_subscriptions.lock().await.contains(&(aid, iid)));
                             }
                             res_object
-                        },
+                        }
                         Err(e) => {
                             error!("error reading characteristic: {:?}", e);
                             some_err = true;
@@ -79,7 +82,7 @@ impl JsonHandlerExt for GetCharacteristics {
                                 status: Some(Status::ServiceCommunicationFailure as i32),
                                 ..Default::default()
                             }
-                        },
+                        }
                     };
 
                     resp_body.characteristics.push(res_object);
@@ -136,7 +139,8 @@ impl JsonHandlerExt for UpdateCharacteristics {
         async move {
             let body_bytes = hyper::body::to_bytes(body).await?;
 
-            let write_body: CharacteristicResponseBody<WriteObject> = serde_json::from_slice(&body_bytes[..])?;
+            let write_body: CharacteristicResponseBody<WriteObject> =
+                serde_json::from_slice(&body_bytes[..])?;
             let mut resp_body = CharacteristicResponseBody::<WriteResponseObject> {
                 characteristics: Vec::new(),
             };
@@ -159,7 +163,7 @@ impl JsonHandlerExt for UpdateCharacteristics {
                             all_err = false;
                         }
                         res_object
-                    },
+                    }
                     Err(e) => {
                         error!("error updating characteristic: {:?}", e);
                         some_err = true;
@@ -168,7 +172,7 @@ impl JsonHandlerExt for UpdateCharacteristics {
                             aid,
                             status: Status::ServiceCommunicationFailure as i32,
                         }
-                    },
+                    }
                 };
 
                 resp_body.characteristics.push(res_object);
@@ -268,7 +272,11 @@ mod tests {
                 .unwrap();
             let body = hyper::body::to_bytes(response.into_body()).await.unwrap();
             let body: serde_json::Value = serde_json::from_slice(&body).unwrap();
-            assert_eq!(body["characteristics"][0]["ev"], serde_json::json!(expected), "{body}");
+            assert_eq!(
+                body["characteristics"][0]["ev"],
+                serde_json::json!(expected),
+                "{body}"
+            );
         }
         std::fs::remove_dir_all(dir).ok();
     }

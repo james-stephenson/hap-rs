@@ -6,9 +6,11 @@ use crate::{
     characteristic::{
         HapCharacteristic, accessory_flags::AccessoryFlagsCharacteristic,
         application_matching_identifier::ApplicationMatchingIdentifierCharacteristic,
-        configured_name::ConfiguredNameCharacteristic, firmware_revision::FirmwareRevisionCharacteristic,
-        hardware_finish::HardwareFinishCharacteristic, hardware_revision::HardwareRevisionCharacteristic,
-        product_data::ProductDataCharacteristic, software_revision::SoftwareRevisionCharacteristic,
+        configured_name::ConfiguredNameCharacteristic,
+        firmware_revision::FirmwareRevisionCharacteristic,
+        hardware_finish::HardwareFinishCharacteristic,
+        hardware_revision::HardwareRevisionCharacteristic, product_data::ProductDataCharacteristic,
+        software_revision::SoftwareRevisionCharacteristic,
     },
     pointer,
     service::{HapService, accessory_information::AccessoryInformationService},
@@ -44,14 +46,20 @@ serialize_trait_object!(HapAccessory);
 /// HAP server for setup purposes. It's not meant to be used by a consumer of the library.
 pub trait HapAccessorySetup {
     /// Sets a pointer to an `EventEmitter` on all characteristics of the accessory.
-    fn set_event_emitter_on_characteristics(&mut self, event_emitter: Option<pointer::EventEmitter>);
+    fn set_event_emitter_on_characteristics(
+        &mut self,
+        event_emitter: Option<pointer::EventEmitter>,
+    );
 }
 
 impl<H> HapAccessorySetup for H
 where
     H: HapAccessory,
 {
-    fn set_event_emitter_on_characteristics(&mut self, event_emitter: Option<pointer::EventEmitter>) {
+    fn set_event_emitter_on_characteristics(
+        &mut self,
+        event_emitter: Option<pointer::EventEmitter>,
+    ) {
         for service in self.get_mut_services() {
             for characteristic in service.get_mut_characteristics() {
                 characteristic.set_event_emitter(event_emitter.clone());
@@ -136,10 +144,16 @@ impl AccessoryInformation {
         let mut i = AccessoryInformationService::new(id, accessory_id);
 
         executor::block_on(i.identify.set_value(serde_json::Value::Bool(false)))?;
-        executor::block_on(i.manufacturer.set_value(serde_json::Value::String(self.manufacturer)))?;
+        executor::block_on(
+            i.manufacturer
+                .set_value(serde_json::Value::String(self.manufacturer)),
+        )?;
         executor::block_on(i.model.set_value(serde_json::Value::String(self.model)))?;
         executor::block_on(i.name.set_value(serde_json::Value::String(self.name)))?;
-        executor::block_on(i.serial_number.set_value(serde_json::Value::String(self.serial_number)))?;
+        executor::block_on(
+            i.serial_number
+                .set_value(serde_json::Value::String(self.serial_number)),
+        )?;
 
         if let Some(v) = self.accessory_flags {
             let mut c = AccessoryFlagsCharacteristic::new(id + 6, accessory_id);
@@ -197,7 +211,11 @@ impl AccessoryInformation {
         if let Some(v) = self.product_data {
             // Hardware finish takes `id + 12` when it is set. Product data keeps that ID otherwise, so that accessories
             // already paired see no change.
-            let product_data_id = if has_hardware_finish { id + 13 } else { id + 12 };
+            let product_data_id = if has_hardware_finish {
+                id + 13
+            } else {
+                id + 12
+            };
             let mut c = ProductDataCharacteristic::new(product_data_id, accessory_id);
             executor::block_on(c.set_value(v.into()))?;
             i.product_data = Some(c);
@@ -263,7 +281,10 @@ mod tests {
             .filter(|c| !seen.insert(c.get_id()))
             .map(|c| (c.get_id(), c.get_type()))
             .collect();
-        assert!(duplicates.is_empty(), "duplicate instance IDs: {duplicates:?}");
+        assert!(
+            duplicates.is_empty(),
+            "duplicate instance IDs: {duplicates:?}"
+        );
     }
 
     /// IDs that never collided stay as they were, so paired accessories see no change.

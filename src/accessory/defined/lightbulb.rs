@@ -5,7 +5,9 @@ use serde::ser::{Serialize, SerializeStruct, Serializer};
 use crate::{
     HapType, Result,
     accessory::{AccessoryInformation, HapAccessory},
-    service::{HapService, accessory_information::AccessoryInformationService, lightbulb::LightbulbService},
+    service::{
+        HapService, accessory_information::AccessoryInformationService, lightbulb::LightbulbService,
+    },
 };
 
 /// Lightbulb Accessory.

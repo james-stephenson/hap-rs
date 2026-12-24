@@ -28,7 +28,10 @@ impl AccessoryDatabase {
     }
 
     /// Adds an accessory to the `AccessoryDatabase` and returns a pointer to the added accessory.
-    pub fn add_accessory(&mut self, accessory: Box<dyn HapAccessory>) -> Result<pointer::Accessory> {
+    pub fn add_accessory(
+        &mut self,
+        accessory: Box<dyn HapAccessory>,
+    ) -> Result<pointer::Accessory> {
         let mut accessory = accessory;
         accessory.set_event_emitter_on_characteristics(Some(self.event_emitter.clone()));
 
@@ -162,11 +165,11 @@ impl AccessoryDatabase {
                                     match (ev, pos) {
                                         (true, None) => {
                                             es.push(subscription);
-                                        },
+                                        }
                                         (false, Some(p)) => {
                                             es.remove(p);
-                                        },
-                                        _ => {},
+                                        }
+                                        _ => {}
                                     }
                                 } else {
                                     result_object.status = Status::NotificationNotSupported as i32;
@@ -244,7 +247,10 @@ mod tests {
             .write_characteristic(subscribe(iid, true), &phone)
             .await
             .unwrap();
-        database.write_characteristic(subscribe(iid, true), &hub).await.unwrap();
+        database
+            .write_characteristic(subscribe(iid, true), &hub)
+            .await
+            .unwrap();
         database
             .write_characteristic(subscribe(iid, false), &phone)
             .await

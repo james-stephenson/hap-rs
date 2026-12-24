@@ -76,10 +76,16 @@ impl Api {
             event_emitter,
             handlers: Handlers {
                 pair_setup: Arc::new(Mutex::new(Box::new(TlvHandler::from(PairSetup::new())))),
-                pair_verify: Arc::new(Mutex::new(Box::new(TlvHandler::from(PairVerify::new(session_sender))))),
+                pair_verify: Arc::new(Mutex::new(Box::new(TlvHandler::from(PairVerify::new(
+                    session_sender,
+                ))))),
                 accessories: Arc::new(Mutex::new(Box::new(JsonHandler::from(Accessories::new())))),
-                get_characteristics: Arc::new(Mutex::new(Box::new(JsonHandler::from(GetCharacteristics::new())))),
-                put_characteristics: Arc::new(Mutex::new(Box::new(JsonHandler::from(UpdateCharacteristics::new())))),
+                get_characteristics: Arc::new(Mutex::new(Box::new(JsonHandler::from(
+                    GetCharacteristics::new(),
+                )))),
+                put_characteristics: Arc::new(Mutex::new(Box::new(JsonHandler::from(
+                    UpdateCharacteristics::new(),
+                )))),
                 pairings: Arc::new(Mutex::new(Box::new(TlvHandler::from(Pairings::new())))),
                 identify: Arc::new(Mutex::new(Box::new(JsonHandler::from(Identify::new())))),
             },
@@ -116,21 +122,24 @@ where
                 if !is_client_error(&e) {
                     tokio::time::sleep(ACCEPT_RETRY_DELAY).await;
                 }
-            },
+            }
         }
     }
 }
 
 /// HAP's answer to a request on a connection that has not completed pair verify.
 fn unverified_response() -> Result<Response<Body>> {
-    let body = serde_json::to_vec(&serde_json::json!({ "status": Status::InsufficientPrivileges as i32 }))?;
+    let body = serde_json::to_vec(
+        &serde_json::json!({ "status": Status::InsufficientPrivileges as i32 }),
+    )?;
     let status = StatusCode::from_u16(470).expect("470 is a valid status code"); // Connection Authorization Required
     json_response(body, status)
 }
 
 impl Service<Request<Body>> for Api {
     type Error = Error;
-    type Future = Pin<Box<dyn Future<Output = std::result::Result<Self::Response, Self::Error>> + Send>>;
+    type Future =
+        Pin<Box<dyn Future<Output = std::result::Result<Self::Response, Self::Error>> + Send>>;
     type Response = Response<Body>;
 
     fn poll_ready(&mut self, _cx: &mut Context<'_>) -> Poll<std::result::Result<(), Self::Error>> {
@@ -146,20 +155,31 @@ impl Service<Request<Body>> for Api {
         // answered. `controller_id` is set once, by the encrypted stream, after a successful pair verify. Identify
         // refuses itself once the accessory is paired.
         let open = matches!(uri.path(), "/pair-setup" | "/pair-verify" | "/identify");
-        if !open && self.controller_id.read().expect("reading controller_id").is_none() {
+        if !open
+            && self
+                .controller_id
+                .read()
+                .expect("reading controller_id")
+                .is_none()
+        {
             return future::ready(unverified_response()).boxed();
         }
 
-        let mut handler: Option<Arc<Mutex<Box<dyn HandlerExt + Send + Sync>>>> = match (method, uri.path()) {
-            (Method::POST, "/pair-setup") => Some(self.handlers.pair_setup.clone()),
-            (Method::POST, "/pair-verify") => Some(self.handlers.pair_verify.clone()),
-            (Method::GET, "/accessories") => Some(self.handlers.accessories.clone()),
-            (Method::GET, "/characteristics") => Some(self.handlers.get_characteristics.clone()),
-            (Method::PUT, "/characteristics") => Some(self.handlers.put_characteristics.clone()),
-            (Method::POST, "/pairings") => Some(self.handlers.pairings.clone()),
-            (Method::POST, "/identify") => Some(self.handlers.identify.clone()),
-            _ => None,
-        };
+        let mut handler: Option<Arc<Mutex<Box<dyn HandlerExt + Send + Sync>>>> =
+            match (method, uri.path()) {
+                (Method::POST, "/pair-setup") => Some(self.handlers.pair_setup.clone()),
+                (Method::POST, "/pair-verify") => Some(self.handlers.pair_verify.clone()),
+                (Method::GET, "/accessories") => Some(self.handlers.accessories.clone()),
+                (Method::GET, "/characteristics") => {
+                    Some(self.handlers.get_characteristics.clone())
+                }
+                (Method::PUT, "/characteristics") => {
+                    Some(self.handlers.put_characteristics.clone())
+                }
+                (Method::POST, "/pairings") => Some(self.handlers.pairings.clone()),
+                (Method::POST, "/identify") => Some(self.handlers.identify.clone()),
+                _ => None,
+            };
 
         let controller_id = self.controller_id.clone();
         let event_subscriptions = self.event_subscriptions.clone();
@@ -185,7 +205,7 @@ impl Service<Request<Body>> for Api {
                             event_emitter,
                         )
                         .await
-                },
+                }
                 None => future::ready(status_response(StatusCode::NOT_FOUND)).await,
             }
         }
@@ -251,8 +271,12 @@ impl Server {
                     incoming_waker,
                     outgoing_waker,
                 ) = EncryptedStream::new(stream);
-                let stream_wrapper =
-                    StreamWrapper::new(stream_incoming, stream_outgoing.clone(), incoming_waker, outgoing_waker);
+                let stream_wrapper = StreamWrapper::new(
+                    stream_incoming,
+                    stream_outgoing.clone(),
+                    incoming_waker,
+                    outgoing_waker,
+                );
                 let event_subscriptions = Arc::new(Mutex::new(vec![]));
 
                 let api = Api::new(
@@ -265,37 +289,46 @@ impl Server {
                     session_sender,
                 );
 
-                event_emitter.lock().await.add_listener(Box::new(move |event| {
-                    let event_subscriptions_ = event_subscriptions.clone();
-                    let stream_outgoing_ = stream_outgoing.clone();
-                    async move {
-                        match *event {
-                            Event::CharacteristicValueChanged { aid, iid, ref value } => {
-                                let mut dropped_subscriptions = vec![];
-                                for (i, &(s_aid, s_iid)) in event_subscriptions_.lock().await.iter().enumerate() {
-                                    if s_aid == aid && s_iid == iid {
-                                        let event = EventObject {
-                                            aid,
-                                            iid,
-                                            value: value.clone(),
-                                        };
-                                        let event_res =
-                                            event_response(vec![event]).expect("couldn't create event response");
-                                        if stream_outgoing_.unbounded_send(event_res).is_err() {
-                                            dropped_subscriptions.push(i);
+                event_emitter
+                    .lock()
+                    .await
+                    .add_listener(Box::new(move |event| {
+                        let event_subscriptions_ = event_subscriptions.clone();
+                        let stream_outgoing_ = stream_outgoing.clone();
+                        async move {
+                            match *event {
+                                Event::CharacteristicValueChanged {
+                                    aid,
+                                    iid,
+                                    ref value,
+                                } => {
+                                    let mut dropped_subscriptions = vec![];
+                                    for (i, &(s_aid, s_iid)) in
+                                        event_subscriptions_.lock().await.iter().enumerate()
+                                    {
+                                        if s_aid == aid && s_iid == iid {
+                                            let event = EventObject {
+                                                aid,
+                                                iid,
+                                                value: value.clone(),
+                                            };
+                                            let event_res = event_response(vec![event])
+                                                .expect("couldn't create event response");
+                                            if stream_outgoing_.unbounded_send(event_res).is_err() {
+                                                dropped_subscriptions.push(i);
+                                            }
                                         }
                                     }
+                                    let mut ev = event_subscriptions_.lock().await;
+                                    for s in dropped_subscriptions {
+                                        ev.remove(s);
+                                    }
                                 }
-                                let mut ev = event_subscriptions_.lock().await;
-                                for s in dropped_subscriptions {
-                                    ev.remove(s);
-                                }
-                            },
-                            _ => {},
+                                _ => {}
+                            }
                         }
-                    }
-                    .boxed()
-                }));
+                        .boxed()
+                    }));
 
                 let mut http = Http::new();
                 http.http1_only(true);
@@ -358,7 +391,9 @@ mod tests {
         let mut results: Vec<io::Result<u8>> = (0..10).flat_map(|_| client_errors()).collect();
         results.insert(0, Ok(7));
         let start = std::time::Instant::now();
-        let connection = next_connection(|| future::ready(results.pop().expect("accept called too often"))).await;
+        let connection =
+            next_connection(|| future::ready(results.pop().expect("accept called too often")))
+                .await;
         assert_eq!(connection, 7);
         assert!(start.elapsed() < ACCEPT_RETRY_DELAY);
 
@@ -369,7 +404,9 @@ mod tests {
             Err(io::Error::other("no memory")),
         ];
         let start = std::time::Instant::now();
-        let connection = next_connection(|| future::ready(results.pop().expect("accept called too often"))).await;
+        let connection =
+            next_connection(|| future::ready(results.pop().expect("accept called too often")))
+                .await;
         assert_eq!(connection, 8);
         assert!(start.elapsed() >= 2 * ACCEPT_RETRY_DELAY);
 

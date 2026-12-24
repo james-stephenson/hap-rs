@@ -5,7 +5,9 @@ use crate::{
     HapType, Result,
     accessory::{AccessoryInformation, HapAccessory},
     characteristic::HapCharacteristic,
-    service::{HapService, accessory_information::AccessoryInformationService, valve::ValveService},
+    service::{
+        HapService, accessory_information::AccessoryInformationService, valve::ValveService,
+    },
 };
 
 /// Irrigation-System Accessory.
