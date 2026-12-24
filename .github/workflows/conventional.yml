@@ -1,0 +1,55 @@
+name: conventional
+
+# Enforces Conventional Commits on every PR: each commit and the title (commitlint, config-conventional), the
+# branch name (<type>/<kebab-case> or release/vX.Y.Z), and a filled-in description. Title, branch and body reach
+# the scripts as environment variables, never interpolated into the script, so they can't inject commands.
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: conventional-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  conventional:
+    name: conventional
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install commitlint
+        run: npm install --no-save --no-audit --no-fund @commitlint/cli@19 @commitlint/config-conventional@19
+      # Only the PR's own commits are checked, so history from before the convention never fails a PR.
+      - name: Commits
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: npx commitlint --from "$BASE" --to "$HEAD" --verbose
+      - name: Title
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+        run: printf '%s\n' "$TITLE" | npx commitlint --verbose
+      - name: Branch name
+        env:
+          BRANCH: ${{ github.head_ref }}
+        run: |
+          types='build|chore|ci|docs|feat|fix|perf|refactor|revert|style|test'
+          if [[ "$BRANCH" =~ ^release/v[0-9]+\.[0-9]+\.[0-9]+(-[a-z0-9.]+)?$ ]] || [[ "$BRANCH" =~ ^($types)/[a-z0-9]+(-[a-z0-9]+)*$ ]]; then
+            echo "branch ok: $BRANCH"
+          else
+            echo "::error::branch '$BRANCH' must be <type>/<kebab-case> (types: ${types//|/, }) or release/vX.Y.Z"
+            exit 1
+          fi
+      - name: Description
+        env:
+          BODY: ${{ github.event.pull_request.body }}
+        run: python3 .github/check_pr_body.py
