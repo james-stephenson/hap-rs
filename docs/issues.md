@@ -132,7 +132,7 @@ Rules for the whole body:
 
 1. **Filed** with a type label and a milestone (`Backlog` when no phase fits). It has `needs-detail` unless it is ready.
 2. **Ready** when section 6 is met. `needs-detail` is removed.
-3. **Ordered** by adding it to the pinned status issue.
+3. **Ordered** by adding it to the pinned status issue, see below.
 4. **Started** only if it is ready, not blocked, and next in order. A comment names the branch, so two sessions do not take the same issue.
 5. **Closed** in one of these ways:
 
@@ -144,6 +144,47 @@ Rules for the whole body:
 | Decision is made | The pull request that records it in `docs/decisions.md` says `Closes #N`. Nothing else closes it, see below |
 | Will not be done, is not a fault, or is replaced | Closed as not planned, with a comment that gives the reason or the replacing number |
 | Same as another | Closed as a duplicate of that number |
+
+### The status issue
+
+The pinned issue `Status: the order of work` is the plan, written for a person who has one minute. It answers what the goal is, what is being worked on, what comes next and what is needed from the owner. It has this layout:
+
+```markdown
+**Goal:** a HomeKit server that is safe to run and proven with real Apple devices.
+**Working on:** #27
+
+## The plan
+| Phase | When it is done | State |
+| --- | --- | --- |
+| Phase 3: defects | Only paired controllers get in, and bad input cannot stop the server | **Now** |
+| Phase 4: proof on real devices | Pairing and control work with an iPhone | Next |
+| Phase 6: housekeeping | The repository describes this fork | Later |
+
+## Now: defects
+### Security and crashes
+- [x] #8 Accessory endpoints answer without a verified session (P1)
+- [ ] **#27 An aborted connection stops the whole server (P1)**, in progress
+
+### Connections
+- [ ] #22 Encrypted sessions stall on split frames and cut long responses (P2)
+
+## Next: proof on real devices
+- [ ] #13 Pair a real Apple device with the lightbulb example
+  - Needs the owner and an iPhone.
+
+## Waiting on you
+- Nothing now.
+```
+
+- **Order.** Top to bottom is the order of work. The first box without a tick is what happens next.
+- **Boxes.** Every item is a checkbox with the number and the exact title, and a bug has its severity. A note goes on an indented line below it. The item being worked on is bold and ends with `, in progress`; when nothing is, "Working on" says what the work waits for.
+- **Groups.** Items are grouped under `###` headings by the outcome they lead to.
+- **Depth.** Only the current and the next phase are listed item by item. Later phases are rows in the plan; when their order is already decided, they may be listed under `## Later`, folded with `<details>`. Every open issue of a phase that is listed must appear, so nothing is forgotten.
+- **Plan.** One row for each milestone with open issues, except `Backlog`, under the name of the milestone. One row is **Now**.
+- **Waiting on you.** What the owner has to do, and what it holds up. The section is there when it is empty.
+- **Nothing else.** How to work is in this file and in `CONTRIBUTING.md`.
+
+Whoever starts an item marks it, and whoever merges it ticks it. Ticked items stay until their phase is done. The checker reports a box that disagrees with its issue, a changed title and an open issue that is missing.
 
 ### Decisions
 
@@ -176,7 +217,7 @@ hap-rs is public. A new fault that lets someone bypass authentication, crash the
 python3 .github/check_issues.py --template bug                                  # an empty body to fill in
 python3 .github/check_issues.py --draft body.md --title "..." --labels bug,P2   # before filing: must pass
 python3 .github/check_issues.py 12 13                                           # issues that exist
-python3 .github/check_issues.py                                                 # every open issue, and decisions closed without a record
+python3 .github/check_issues.py                                                 # every open issue, the status issue, and decisions closed without a record
 ```
 
 Run it on the draft before filing an issue, and on the issue before starting work on it.
