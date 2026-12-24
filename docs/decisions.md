@@ -60,6 +60,12 @@ sha2 0.10, hkdf 0.12 and srp 0.6 belong together. Moving to the newest RustCrypt
 - **Requests are closed by default.** `Api::call` answers 470 to everything on an unverified connection except pair setup,
   pair verify and identify. A new route needs no check of its own; opening one is a deliberate change to that list.
 
+## The accept loop
+
+- **A failed accept never stops the server.** It is logged and retried. There is no pause when the failure concerns only
+  that connection, since a pause lets a client that keeps resetting slow the server for everyone. Reproducing these
+  failures needs IPv6 on macOS (`tests/aborted_connections.rs` uses `::1`).
+
 ## Upstream
 
 Checked on 2026-12-23: `ewilken/hap-rs` `main` ended at `acf45bd` (April 2023), which this fork already contains.
