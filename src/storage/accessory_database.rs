@@ -177,7 +177,20 @@ impl AccessoryDatabase {
                             }
                             if let Some(value) = write_object.value {
                                 if characteristic_perms.contains(&Perm::PairedWrite) {
-                                    characteristic.set_value(value).await?;
+                                    match characteristic.set_value(value).await {
+                                        Ok(()) => {}
+                                        Err(
+                                            Error::ValueBelowMinValue
+                                            | Error::ValueAboveMaxValue
+                                            | Error::ValueNotAllowed
+                                            | Error::ValueTooLong
+                                            | Error::InvalidValue(_),
+                                        ) => {
+                                            result_object.status =
+                                                Status::InvalidValueInRequest as i32;
+                                        }
+                                        Err(e) => return Err(e),
+                                    }
                                 } else {
                                     result_object.status = Status::ReadOnlyCharacteristic as i32;
                                 }
@@ -266,5 +279,28 @@ mod tests {
             }
         }
         assert_eq!(events.load(Ordering::SeqCst), 1, "the hub gets no event");
+    }
+
+    /// A controller that writes outside the limits is told the value is invalid (#12).
+    #[tokio::test]
+    async fn a_write_outside_the_limits_is_an_invalid_value() {
+        let mut database = AccessoryDatabase::new(Arc::new(Mutex::new(EventEmitter::new())));
+        let lightbulb = LightbulbAccessory::new(1, AccessoryInformation::default()).unwrap();
+        let iid = lightbulb.lightbulb.brightness.as_ref().unwrap().get_id();
+        database.add_accessory(Box::new(lightbulb)).unwrap();
+        let subscriptions = Arc::new(Mutex::new(vec![]));
+
+        for value in [json!(101), json!(-1), json!("bright")] {
+            let write = serde_json::from_value(json!({ "aid": 1, "iid": iid, "value": value }));
+            let response = database
+                .write_characteristic(write.unwrap(), &subscriptions)
+                .await
+                .unwrap();
+            assert_eq!(
+                response.status,
+                Status::InvalidValueInRequest as i32,
+                "{value}"
+            );
+        }
     }
 }

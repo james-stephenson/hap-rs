@@ -11,8 +11,8 @@ Apple's current definitions, current stable Rust, and a small CI that can be tru
 `ewilken/hap-rs`.
 
 **Where it stands.** The foundation and the current HomeKit definitions (metadata 889) are done. Accessory endpoints
-now answer only verified sessions. Other defects remain (phase 3), so keep the server on a trusted network. It has not
-been paired with a real Apple device since pair setup moved to srp 0.6.
+answer only verified sessions, and pairing and value limits are enforced. Other defects remain, so keep the server on
+a trusted network. It has not been paired with a real Apple device since pair setup moved to srp 0.6.
 
 **Next action:** the item marked in progress in the pinned [status issue](https://github.com/james-stephenson/hap-rs/issues/37),
 which holds the order of all work.
@@ -57,10 +57,10 @@ Found by reading the code; write a test that shows each one before fixing it.
 | ID | Item | Status | Issue |
 | --- | --- | --- | --- |
 | X1 | Accessory and characteristic endpoints do not require a verified session | Done | [#8](https://github.com/james-stephenson/hap-rs/issues/8) |
-| X2 | Malformed input panics the TLV and pairing parsers; TLV decoding can drop a fragmented value | Planned | [#9](https://github.com/james-stephenson/hap-rs/issues/9) |
-| X3 | Pair setup is accepted when already paired, and concurrent setups are not refused | Planned | [#10](https://github.com/james-stephenson/hap-rs/issues/10) |
-| X4 | The pair setup retry limit is never reached: each new setup resets it, and it is per connection | Planned | [#11](https://github.com/james-stephenson/hap-rs/issues/11) |
-| X5 | Characteristic minimum, maximum, step, length and valid values are not enforced | Planned | [#12](https://github.com/james-stephenson/hap-rs/issues/12) |
+| X2 | Malformed input panics the TLV and pairing parsers; TLV decoding can drop a fragmented value | Done | [#9](https://github.com/james-stephenson/hap-rs/issues/9) |
+| X3 | Pair setup is accepted when already paired, and concurrent setups are not refused | Done | [#10](https://github.com/james-stephenson/hap-rs/issues/10) |
+| X4 | The pair setup retry limit is never reached: each new setup resets it, and it is per connection | Done | [#11](https://github.com/james-stephenson/hap-rs/issues/11) |
+| X5 | Characteristic minimum, maximum, step, length and valid values are not enforced | Done | [#12](https://github.com/james-stephenson/hap-rs/issues/12) |
 
 ## Phase 4: proof on real devices
 
