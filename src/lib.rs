@@ -21,8 +21,9 @@ mod pointer;
 mod tlv;
 mod transport;
 
-/// Definitions of HomeKit accessories.
 pub mod accessory;
+/// Definitions of HomeKit accessories.
+pub mod camera;
 /// Definitions of HomeKit characteristics.
 pub mod characteristic;
 /// Representation of paired controllers.
