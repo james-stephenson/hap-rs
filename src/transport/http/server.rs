@@ -27,7 +27,7 @@ use crate::{
                 accessories::Accessories,
                 characteristics::{GetCharacteristics, UpdateCharacteristics},
                 identify::Identify,
-                pair_setup::PairSetup,
+                pair_setup::{PairSetup, SharedPairSetup},
                 pair_verify::PairVerify,
                 pairings::Pairings,
             },
@@ -66,6 +66,7 @@ impl Api {
         accessory_database: pointer::AccessoryDatabase,
         event_emitter: pointer::EventEmitter,
         session_sender: oneshot::Sender<Session>,
+        shared_pair_setup: SharedPairSetup,
     ) -> Self {
         Api {
             controller_id,
@@ -75,7 +76,9 @@ impl Api {
             accessory_database,
             event_emitter,
             handlers: Handlers {
-                pair_setup: Arc::new(Mutex::new(Box::new(TlvHandler::from(PairSetup::new())))),
+                pair_setup: Arc::new(Mutex::new(Box::new(TlvHandler::from(PairSetup::new(
+                    shared_pair_setup,
+                ))))),
                 pair_verify: Arc::new(Mutex::new(Box::new(TlvHandler::from(PairVerify::new(
                     session_sender,
                 ))))),
@@ -222,6 +225,7 @@ pub struct Server {
     accessory_database: pointer::AccessoryDatabase,
     event_emitter: pointer::EventEmitter,
     mdns_responder: pointer::MdnsResponder,
+    shared_pair_setup: SharedPairSetup,
 }
 
 impl Server {
@@ -238,6 +242,7 @@ impl Server {
             accessory_database,
             event_emitter,
             mdns_responder,
+            shared_pair_setup: SharedPairSetup::default(),
         }
     }
 
@@ -247,6 +252,7 @@ impl Server {
         let accessory_database = self.accessory_database.clone();
         let event_emitter = self.event_emitter.clone();
         let mdns_responder = self.mdns_responder.clone();
+        let shared_pair_setup = self.shared_pair_setup.clone();
 
         async move {
             let config_lock = config.lock().await;
@@ -287,6 +293,7 @@ impl Server {
                     accessory_database.clone(),
                     event_emitter.clone(),
                     session_sender,
+                    shared_pair_setup.clone(),
                 );
 
                 event_emitter
