@@ -1,5 +1,6 @@
 use erased_serde::serialize_trait_object;
 use futures::executor;
+use futures::future::BoxFuture;
 
 use crate::{
     HapType, Result,
@@ -38,6 +39,16 @@ pub trait HapAccessory: HapAccessorySetup + erased_serde::Serialize + Send + Syn
     fn get_services(&self) -> Vec<&dyn HapService>;
     /// Returns mutable references to all services of the accessory.
     fn get_mut_services(&mut self) -> Vec<&mut dyn HapService>;
+    /// Returns a future that takes a JPEG picture of about the given size, or `None` if the accessory is not a camera.
+    ///
+    /// The future must not borrow the accessory: it is awaited after the accessory is unlocked.
+    fn snapshot(
+        &mut self,
+        _width: u32,
+        _height: u32,
+    ) -> Option<BoxFuture<'static, std::io::Result<Vec<u8>>>> {
+        None
+    }
 }
 
 serialize_trait_object!(HapAccessory);

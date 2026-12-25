@@ -15,13 +15,18 @@ use std::{
 
 use chacha20poly1305::{ChaCha20Poly1305, KeyInit, Nonce, aead::Aead, aead::Payload};
 use ed25519_dalek::{Signer, SigningKey};
+use futures::future::{BoxFuture, FutureExt};
 use hap::{
-    Config, MacAddress, Pin,
-    accessory::{AccessoryCategory, AccessoryInformation, lightbulb::LightbulbAccessory},
+    Config, HapType, MacAddress, Pin,
+    accessory::{
+        AccessoryCategory, AccessoryInformation, HapAccessory, lightbulb::LightbulbAccessory,
+        switch::SwitchAccessory,
+    },
     characteristic::CharacteristicCallbacks,
     pairing::{Pairing, Permissions},
     serde_json::{Value, json},
     server::{IpServer, Server},
+    service::HapService,
     storage::{FileStorage, Storage},
 };
 use sha2::Sha512;
@@ -92,6 +97,8 @@ fn start_server(name: &str, paired: bool) -> TestServer {
             .as_u64()
             .unwrap();
         server.add_accessory(bulb).await.unwrap();
+        let camera = Camera(SwitchAccessory::new(2, AccessoryInformation::default()).unwrap());
+        server.add_accessory(camera).await.unwrap();
         tokio::spawn(async move { server.run_handle().await.unwrap() });
         tokio::time::sleep(Duration::from_millis(500)).await;
         TestServer {
@@ -150,6 +157,8 @@ struct Session {
 
 struct Conn {
     stream: TcpStream,
+    /// The headers of the last response, lowercased.
+    headers: String,
     session: Option<Session>,
     /// Plaintext received and not yet used.
     buffer: Vec<u8>,
@@ -163,6 +172,7 @@ impl Conn {
             .unwrap();
         Conn {
             stream,
+            headers: String::new(),
             session: None,
             buffer: Vec::new(),
         }
@@ -284,6 +294,7 @@ impl Conn {
                 if self.buffer.len() >= end + 4 + length {
                     let body = self.buffer[end + 4..end + 4 + length].to_vec();
                     self.buffer.drain(..end + 4 + length);
+                    self.headers = headers;
                     return (status, body);
                 }
             }
@@ -308,17 +319,121 @@ fn power_state(conn: &mut Conn, server: &TestServer) -> Value {
     serde_json::from_slice::<Value>(&body).unwrap()["characteristics"][0]["value"].clone()
 }
 
+/// An accessory that takes pictures: as big as a camera's when 1920 wide, and failing when 1 wide.
+struct Camera(SwitchAccessory);
+
+impl HapAccessory for Camera {
+    fn get_id(&self) -> u64 {
+        self.0.get_id()
+    }
+
+    fn set_id(&mut self, id: u64) {
+        self.0.set_id(id)
+    }
+
+    fn get_service(&self, hap_type: HapType) -> Option<&dyn HapService> {
+        self.0.get_service(hap_type)
+    }
+
+    fn get_mut_service(&mut self, hap_type: HapType) -> Option<&mut dyn HapService> {
+        self.0.get_mut_service(hap_type)
+    }
+
+    fn get_services(&self) -> Vec<&dyn HapService> {
+        self.0.get_services()
+    }
+
+    fn get_mut_services(&mut self) -> Vec<&mut dyn HapService> {
+        self.0.get_mut_services()
+    }
+
+    fn snapshot(
+        &mut self,
+        width: u32,
+        height: u32,
+    ) -> Option<BoxFuture<'static, std::io::Result<Vec<u8>>>> {
+        Some(
+            async move {
+                match width {
+                    1 => Err(std::io::Error::other("the lens cap is on")),
+                    1920 => Ok(vec![0xd8; 1_000_000]),
+                    _ => Ok(format!("{width}x{height}").into_bytes()),
+                }
+            }
+            .boxed(),
+        )
+    }
+}
+
+impl serde::Serialize for Camera {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        self.0.serialize(serializer)
+    }
+}
+
+fn image(width: u32, aid: Option<u64>) -> Vec<u8> {
+    let mut body = json!({ "resource-type": "image", "image-width": width, "image-height": 360 });
+    if let Some(aid) = aid {
+        body["aid"] = aid.into();
+    }
+    serde_json::to_vec(&body).unwrap()
+}
+
+#[test]
+fn a_verified_controller_gets_a_snapshot() {
+    let server = start_server("snapshot", true);
+    let mut conn = Conn::verified(&server);
+
+    for aid in [None, Some(2)] {
+        let (status, body) = conn.request("POST", "/resource", &image(640, aid));
+        assert_eq!((status, body.as_slice()), (200, &b"640x360"[..]));
+        assert!(
+            conn.headers.contains("content-type: image/jpeg"),
+            "{}",
+            conn.headers
+        );
+    }
+    let (status, body) = conn.request("POST", "/resource", &image(1920, None));
+    assert_eq!((status, body.len()), (200, 1_000_000));
+    assert!(body.iter().all(|byte| *byte == 0xd8));
+}
+
+#[test]
+fn a_snapshot_that_cannot_be_taken_is_an_error() {
+    let server = start_server("no-snapshot", true);
+    let mut conn = Conn::verified(&server);
+    let other_type = br#"{"resource-type":"sound","image-width":1,"image-height":1}"#;
+    let cases: [(&[u8], u16, i32); 6] = [
+        (&image(640, Some(1)), 404, -70409),
+        (&image(640, Some(99)), 404, -70409),
+        (b"not json", 400, -70410),
+        (b"{}", 400, -70410),
+        (other_type, 400, -70410),
+        (&image(1, None), 500, -70402),
+    ];
+    for (body, code, hap_status) in cases {
+        let (status, response) = conn.request("POST", "/resource", body);
+        assert_eq!(status, code, "{}", String::from_utf8_lossy(body));
+        assert_eq!(
+            serde_json::from_slice::<Value>(&response).unwrap(),
+            json!({ "status": hap_status })
+        );
+    }
+}
+
 #[test]
 fn unverified_requests_are_refused_and_change_nothing() {
     let server = start_server("refused", true);
     let read = format!("/characteristics?id=1.{}", server.power);
     let write = write_body(&server, "value", true);
     let list_pairings = tlv(&[(6, &[1]), (0, &[5])]);
-    let cases: [(&str, &str, &[u8]); 5] = [
+    let picture = image(640, None);
+    let cases: [(&str, &str, &[u8]); 6] = [
         ("GET", "/accessories", b""),
         ("GET", &read, b""),
         ("PUT", "/characteristics", &write),
         ("POST", "/pairings", &list_pairings),
+        ("POST", "/resource", &picture),
         ("GET", "/no-such-route", b""),
     ];
     for (method, path, body) in cases {
@@ -423,6 +538,7 @@ fn a_removed_pairing_loses_its_open_sessions() {
     remove_pairing(&mut admin, OTHER_ID);
 
     assert_eq!(other.request("GET", "/accessories", b"").0, 470);
+    assert_eq!(other.request("POST", "/resource", &image(640, None)).0, 470);
     let write = write_body(&server, "value", true);
     assert_eq!(other.request("PUT", "/characteristics", &write).0, 470);
     assert_eq!(server.writes.load(Ordering::SeqCst), 0);

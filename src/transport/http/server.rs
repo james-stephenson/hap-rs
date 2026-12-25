@@ -30,6 +30,7 @@ use crate::{
                 pair_setup::{PairSetup, SharedPairSetup},
                 pair_verify::PairVerify,
                 pairings::Pairings,
+                resource::Resource,
             },
             json_response, status_response,
         },
@@ -44,6 +45,7 @@ struct Handlers {
     pub get_characteristics: Arc<Mutex<Box<dyn HandlerExt + Send + Sync>>>,
     pub put_characteristics: Arc<Mutex<Box<dyn HandlerExt + Send + Sync>>>,
     pub pairings: Arc<Mutex<Box<dyn HandlerExt + Send + Sync>>>,
+    pub resource: Arc<Mutex<Box<dyn HandlerExt + Send + Sync>>>,
     pub identify: Arc<Mutex<Box<dyn HandlerExt + Send + Sync>>>,
 }
 
@@ -90,6 +92,7 @@ impl Api {
                     UpdateCharacteristics::new(),
                 )))),
                 pairings: Arc::new(Mutex::new(Box::new(TlvHandler::from(Pairings::new())))),
+                resource: Arc::new(Mutex::new(Box::new(JsonHandler::from(Resource::new())))),
                 identify: Arc::new(Mutex::new(Box::new(JsonHandler::from(Identify::new())))),
             },
         }
@@ -180,6 +183,7 @@ impl Service<Request<Body>> for Api {
                     Some(self.handlers.put_characteristics.clone())
                 }
                 (Method::POST, "/pairings") => Some(self.handlers.pairings.clone()),
+                (Method::POST, "/resource") => Some(self.handlers.resource.clone()),
                 (Method::POST, "/identify") => Some(self.handlers.identify.clone()),
                 _ => None,
             };
