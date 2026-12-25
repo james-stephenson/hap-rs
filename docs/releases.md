@@ -5,7 +5,8 @@
 ## Make a release
 
 ```sh
-python3 .github/make_release.py --preview   # the version and the notes; changes nothing
+python3 .github/make_release.py --preview           # the version and the notes; changes nothing
+python3 .github/make_release.py --preview --build   # and builds everything, and publishes nothing
 python3 .github/make_release.py
 ```
 
@@ -25,7 +26,7 @@ python3 .github/run_on.py github --pull-requests   # and the checks of pull requ
 - **The owner decides about it,** because GitHub counts minutes in a private repository. A public one has them for free.
 - `local` turns Actions off, so nothing can use minutes by accident. The setting is on GitHub and counts for everyone at once.
 - With `github`, a private repository uses minutes only when someone starts a release. Pull requests are still checked with `check_pull_request.py`, unless `--pull-requests` was given.
-- On your own machine, everything is built in a temporary clone of `main`. It needs what the project needs to build. For programs for Linux that is `zig` and `cargo-zigbuild`, and for a container image `docker` and `skopeo`; without those, `--no-image` leaves the image out.
+- On your own machine, everything is built in a temporary clone of `main`. It needs what the project needs to build. For programs for Linux that is `zig` and `cargo-zigbuild`.
 - `scripts/release-check.sh`, when there is one, replaces the checks that run before a release on your own machine: format, Clippy and tests in Rust, `make check` and `make test` in Python.
 
 ## Version
@@ -96,10 +97,19 @@ A program that runs as a service can also be released as an [OCI](https://openco
 - **It runs as a user without rights,** and works with a file system that is read-only.
 - **State is in a volume, and settings are mounted.** The image has no secret, and no default for one. Nothing secret is given as an argument, because others can read those.
 - **It stops when it is told to,** and exits with the same codes as the program, so that whatever starts it can decide about starting it again.
-- `scripts/check-image.sh IMAGE VERSION`, when there is one, starts the image before anything is merged.
+- `scripts/check-image.sh IMAGE VERSION`, when there is one, starts the image before anything is merged. It starts it with `${OCI_RUN:-docker run}`, because the command differs by machine.
 - An image for a device that can cause harm is never updated by itself.
 
 The image is private when the repository is.
+
+On your own machine, images are built and started with [containerd](https://containerd.io) and [BuildKit](https://github.com/moby/buildkit), and not with Docker. On a Mac both run in a small virtual machine of [Lima](https://lima-vm.io) that is named `oci`. It starts for a release and stops afterwards. Two things are needed once:
+
+```sh
+python3 .github/oci.py setup                        # the virtual machine, about 4 GB
+gh auth refresh -h github.com -s write:packages     # the right to publish an image
+```
+
+`--no-image` makes a release without the image. `oci.py` also builds, starts and publishes one by hand.
 
 ## Notes
 

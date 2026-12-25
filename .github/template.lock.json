@@ -26,7 +26,11 @@
     },
     ".github/make_release.py": {
       "from": "base-template",
-      "sha256": "7b78e77352052978b055a71734e1db07540f1c0b98155cfc9405c2e69962b859"
+      "sha256": "d0c3e8485d522b299e30fd34f852e6d0adccbf0ffa56a9511e88d77bd031d8ea"
+    },
+    ".github/oci.py": {
+      "from": "base-template",
+      "sha256": "b1dc3315b8cf6f903f81d3a477d8dd8849460526244611d2f5ffdfb47dda7a75"
     },
     ".github/pull_request_template.md": {
       "from": "base-template",
@@ -70,7 +74,7 @@
     },
     "docs/releases.md": {
       "from": "base-template",
-      "sha256": "69ae557a7851edf94065adec40665ced563cf820bf0fe037a7d72fc877b7a42a"
+      "sha256": "a59783ef5f13644fd57f702c507b4e4371caa4bcbaa7f67f2682e980a0c6a357"
     },
     "docs/templates.md": {
       "from": "base-template",
