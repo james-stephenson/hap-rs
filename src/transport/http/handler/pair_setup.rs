@@ -17,7 +17,11 @@ use srp::{
     types::{SrpAuthError, SrpGroup},
     utils::compute_u,
 };
-use std::{ops::BitXor, str};
+use std::{
+    ops::BitXor,
+    str,
+    sync::{Arc, Weak},
+};
 use uuid::Uuid;
 
 use crate::{
@@ -36,16 +40,47 @@ struct Session {
     shared_secret: Option<Vec<u8>>,
 }
 
+/// What the pair setups of all connections share.
+#[derive(Clone, Default)]
+pub struct SharedPairSetup(Arc<std::sync::Mutex<SharedState>>);
+
+#[derive(Default)]
+struct SharedState {
+    /// Points at the token of the one connection whose setup is in progress. The connection drops the token when its
+    /// setup ends, and with itself when it closes.
+    holder: Weak<()>,
+}
+
+impl SharedPairSetup {
+    /// Claims the setup for a connection, unless another connection holds it.
+    fn claim(&self, token: &mut Option<Arc<()>>) -> bool {
+        let mut state = self.0.lock().expect("locking the shared pair setup state");
+        if let Some(holder) = state.holder.upgrade() {
+            return token
+                .as_ref()
+                .is_some_and(|token| Arc::ptr_eq(token, &holder));
+        }
+        let new = Arc::new(());
+        state.holder = Arc::downgrade(&new);
+        *token = Some(new);
+        true
+    }
+}
+
 pub struct PairSetup {
     session: Option<Session>,
     unsuccessful_tries: u8,
+    shared: SharedPairSetup,
+    token: Option<Arc<()>>,
 }
 
 impl PairSetup {
-    pub fn new() -> PairSetup {
+    pub fn new(shared: SharedPairSetup) -> PairSetup {
         PairSetup {
             session: None,
             unsuccessful_tries: 0,
+            shared,
+            token: None,
         }
     }
 }
@@ -132,8 +167,9 @@ impl TlvHandlerExt for PairSetup {
         event_emitter: pointer::EventEmitter,
     ) -> BoxFuture<'_, Result<tlv::Container, tlv::ErrorContainer>> {
         async move {
-            match step {
-                Step::Start => match handle_start(self, config).await {
+            let is_last = matches!(step, Step::Exchange { .. });
+            let result = match step {
+                Step::Start => match handle_start(self, config, storage).await {
                     Ok(res) => {
                         self.unsuccessful_tries = 0;
                         Ok(res)
@@ -176,7 +212,14 @@ impl TlvHandlerExt for PairSetup {
                         }
                     }
                 }
+            };
+            // The setup is over once it has succeeded or failed: let another connection start one. A refused M1 has no
+            // session of this connection to end.
+            if is_last || result.is_err() {
+                self.session = None;
+                self.token = None;
             }
+            result
         }
         .boxed()
     }
@@ -185,23 +228,22 @@ impl TlvHandlerExt for PairSetup {
 async fn handle_start(
     handler: &mut PairSetup,
     config: pointer::Config,
+    storage: pointer::Storage,
 ) -> Result<tlv::Container, tlv::Error> {
     info!("pair setup M1: received SRP start request");
 
-    // TODO
-    // If the accessory is already paired, it must respond with the following TLV items:
-    // kTLVType_State <M2>
-    // kTLVType_Error <kTLVError_Unavailable>
+    // Only an unpaired accessory accepts pair setup; further controllers are added over `/pairings`.
+    if storage.lock().await.count_pairings().await? > 0 {
+        return Err(tlv::Error::Unavailable);
+    }
 
     if handler.unsuccessful_tries > 100 {
         return Err(tlv::Error::MaxTries);
     }
 
-    // TODO
-    // If the accessory is currently performing a PairSetup procedure with a different controller, it must respond with
-    // the following TLV items:
-    // kTLVType_State <M2>
-    // kTLVType_Error <kTLVError_Busy>
+    if !handler.shared.claim(&mut handler.token) {
+        return Err(tlv::Error::Busy);
+    }
 
     let mut salt = [0; 16]; // s
     let mut b = [0; 64];

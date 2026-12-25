@@ -2,9 +2,13 @@
 
 mod server;
 
-use server::{Conn, start, tlv, tlv_error};
+use server::{Conn, start, start_paired, tlv, tlv_error};
 
 const UNKNOWN: u8 = 0x01;
+const UNAVAILABLE: u8 = 0x06;
+const BUSY: u8 = 0x07;
+/// Pair setup M1.
+const M1: &[u8] = &[0x06, 1, 1, 0x00, 1, 0];
 
 /// Malformed input is answered with a pairing error (#9).
 #[test]
@@ -43,4 +47,33 @@ fn malformed_input_gets_an_error_response() {
         (200, Some(UNKNOWN)),
         "short encrypted data"
     );
+}
+
+/// A paired accessory does not start pair setup again (#10).
+#[test]
+fn a_paired_accessory_refuses_pair_setup() {
+    let port = start_paired("paired");
+    let (status, response) = Conn::open(port).post("/pair-setup", M1);
+    assert_eq!((status, tlv_error(&response)), (200, Some(UNAVAILABLE)));
+}
+
+/// One setup at a time, until the connection that holds it closes (#10).
+#[test]
+fn a_second_setup_is_busy_until_the_first_connection_closes() {
+    let port = start("busy");
+    let mut first = Conn::open(port);
+    assert_eq!(tlv_error(&first.post("/pair-setup", M1).1), None);
+    // The same connection may start again.
+    assert_eq!(tlv_error(&first.post("/pair-setup", M1).1), None);
+
+    let mut second = Conn::open(port);
+    assert_eq!(tlv_error(&second.post("/pair-setup", M1).1), Some(BUSY));
+
+    drop(first);
+    // The server notices the close a moment later.
+    let freed = (0..50).any(|_| {
+        std::thread::sleep(std::time::Duration::from_millis(100));
+        tlv_error(&second.post("/pair-setup", M1).1).is_none()
+    });
+    assert!(freed, "the setup of a closed connection stayed busy");
 }

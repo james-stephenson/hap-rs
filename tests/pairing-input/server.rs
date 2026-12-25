@@ -10,8 +10,9 @@ use std::{
 use hap::{
     Config,
     accessory::{AccessoryInformation, lightbulb::LightbulbAccessory},
+    pairing::{Pairing, Permissions},
     server::{IpServer, Server},
-    storage::FileStorage,
+    storage::{FileStorage, Storage},
 };
 
 /// The runtime is never dropped: dropping one while a server exists aborts the process (#32).
@@ -27,11 +28,24 @@ fn runtime() -> &'static tokio::runtime::Runtime {
 
 /// Starts an unpaired lightbulb server in its own temporary directory and returns its port.
 pub fn start(name: &str) -> u16 {
+    serve(name, false)
+}
+
+/// Starts a server that already has a paired controller.
+pub fn start_paired(name: &str) -> u16 {
+    serve(name, true)
+}
+
+fn serve(name: &str, paired: bool) -> u16 {
     runtime().block_on(async {
         let dir = std::env::temp_dir().join(format!("hap-pairing-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
-        let storage = FileStorage::new(&dir).await.unwrap();
+        let mut storage = FileStorage::new(&dir).await.unwrap();
+        if paired {
+            let pairing = Pairing::new(uuid::Uuid::new_v4(), Permissions::Admin, [1; 32]);
+            storage.save_pairing(&pairing).await.unwrap();
+        }
         let port = TcpListener::bind("127.0.0.1:0")
             .unwrap()
             .local_addr()
