@@ -80,6 +80,20 @@ jobs:
           # A branch from before the script existed has none, so take the one of the base branch.
           [ -f .github/release.py ] || git show "origin/$BASE_REF:.github/release.py" > .github/release.py
           python3 .github/release.py check --base "$BASE" --branch "$BRANCH" --title "$(cat "$RUNNER_TEMP/title")" --body-file "$RUNNER_TEMP/body"
+      # Only for a repository that serves an HTTP API, which has openapi.json (docs/openapi.md).
+      - name: API contract
+        env:
+          OASDIFF: 1.46.0
+          SHA256: f426537c8798109d096d2b72e63b02bfcc1de03f3b732c215032b872f76b39c9
+        run: |
+          [ -f openapi.json ] || git cat-file -e "$BASE:openapi.json" 2> /dev/null || { echo "no HTTP API"; exit 0; }
+          cd "$RUNNER_TEMP"
+          curl --silent --show-error --fail --location --output oasdiff.tar.gz \
+            "https://github.com/oasdiff/oasdiff/releases/download/v$OASDIFF/oasdiff_${OASDIFF}_linux_amd64.tar.gz"
+          echo "$SHA256  oasdiff.tar.gz" | sha256sum --check --quiet
+          tar -xzf oasdiff.tar.gz oasdiff
+          cd - > /dev/null
+          PATH="$RUNNER_TEMP:$PATH" python3 .github/check_api.py --base "$(git merge-base "$BASE" HEAD)" --title "$(cat "$RUNNER_TEMP/title")" --body-file "$RUNNER_TEMP/body"
       - name: Description
         run: BODY="$(cat "$RUNNER_TEMP/body")" python3 .github/check_pr_body.py
       - name: Files of the template

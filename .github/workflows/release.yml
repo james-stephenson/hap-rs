@@ -10,6 +10,9 @@ name: Release
 #
 # Programs for several kinds of computer are built side by side, one job for each line of scripts/release-targets.txt.
 #
+# With a Containerfile, the release also has an OCI image for the same kinds of computer. It is built before anything is
+# merged, and published just before the tag.
+#
 # docs/releases.md is the standard. This file belongs to base-template; change it there. What
 # differs is in scripts/release-version.sh and scripts/release-files.sh, when a repository has them.
 on:
@@ -27,6 +30,7 @@ on:
 permissions:
   actions: write # starts the checks of the release pull request
   contents: write
+  packages: write # the container image, when there is a Containerfile
   issues: read
   pull-requests: write
   statuses: write # reports the result of those checks
@@ -179,10 +183,49 @@ jobs:
           mkdir -p dist
           if [ -d "$RUNNER_TEMP/built" ]; then find "$RUNNER_TEMP/built" -type f -exec mv {} dist/ \;; fi
           name="${GH_REPO#*/}-$VERSION"
+          if [ -f openapi.json ]; then cp openapi.json "dist/$name.openapi.json"; fi
           git archive --format=tar.gz --prefix="$name/" -o "dist/$name-source.tar.gz" HEAD
           rm -f dist/SHA256SUMS
           (cd dist && sha256sum -- * > SHA256SUMS && cat SHA256SUMS)
-          python3 .github/release.py notes "$VERSION" --files dist > "$RUNNER_TEMP/notes.md"
+      - name: Build the container image
+        id: image
+        if: hashFiles('repo/Containerfile') != ''
+        env:
+          VERSION: ${{ needs.plan.outputs.version }}
+        run: |
+          image="ghcr.io/${GH_REPO,,}:$VERSION"
+          context="$RUNNER_TEMP/context"
+          mkdir -p "$context"
+          if [ -x scripts/release-image.sh ]; then
+            platforms="$(scripts/release-image.sh "$VERSION" "$context")" # fills the folder, prints the platforms
+          else
+            platforms=linux/amd64
+            git archive HEAD | tar -x -C "$context"
+          fi
+          about=()
+          for pair in "title=${GH_REPO#*/}" "version=$VERSION" "source=${{ github.server_url }}/$GH_REPO" \
+                      "description=$(gh repo view --json description --jq .description)"; do
+            about+=(--label "org.opencontainers.image.$pair" --annotation "index,manifest:org.opencontainers.image.$pair")
+          done
+          docker buildx create --use > /dev/null
+          docker buildx build --file Containerfile --platform "$platforms" --pull --provenance=false "${about[@]}" \
+            --output "type=oci,dest=$RUNNER_TEMP/image.tar" "$context"
+          digest="sha256:$(skopeo inspect --raw "oci-archive:$RUNNER_TEMP/image.tar" | sha256sum | cut -d' ' -f1)"
+          # Start it once, where this machine can: a program that is missing or for another computer fails here.
+          if [ -x scripts/check-image.sh ]; then
+            skopeo copy --quiet --override-os linux --override-arch amd64 "oci-archive:$RUNNER_TEMP/image.tar" docker-daemon:release:check
+            scripts/check-image.sh release:check "$VERSION"
+          fi
+          echo "name=$image" >> "$GITHUB_OUTPUT"
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+          echo "$image@$digest for $platforms"
+      - name: Write the notes
+        env:
+          VERSION: ${{ needs.plan.outputs.version }}
+          IMAGE: ${{ steps.image.outputs.name }}
+          DIGEST: ${{ steps.image.outputs.digest }}
+        run: |
+          python3 .github/release.py notes "$VERSION" --files dist --image "$IMAGE" --digest "$DIGEST" > "$RUNNER_TEMP/notes.md"
           cat "$RUNNER_TEMP/notes.md" >> "$GITHUB_STEP_SUMMARY"
       - name: Merge the version through a checked pull request
         if: ${{ !inputs.preview && needs.plan.outputs.commit == 'true' }}
@@ -234,6 +277,16 @@ jobs:
             exit 1
           fi
           git checkout --quiet --detach "$merged"
+      - name: Publish the container image
+        if: ${{ !inputs.preview && steps.image.outputs.name != '' }}
+        env:
+          IMAGE: ${{ steps.image.outputs.name }}
+          DIGEST: ${{ steps.image.outputs.digest }}
+        run: |
+          printf '%s' "$GH_TOKEN" | skopeo login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          skopeo copy --quiet --all --preserve-digests "oci-archive:$RUNNER_TEMP/image.tar" "docker://$IMAGE"
+          skopeo logout ghcr.io
+          echo "published $IMAGE@$DIGEST"
       - name: Tag and publish
         if: ${{ !inputs.preview }}
         env:

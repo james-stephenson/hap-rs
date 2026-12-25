@@ -21,7 +21,7 @@ The workflow writes the version and the changelog, builds the files, opens a pul
 | `feat` | minor | minor |
 | Anything else | patch | patch |
 
-A breaking change is one after which someone who uses this has to change something: a removed or renamed command, tool, parameter, setting or public item, a different default or output that a program reads, or a higher minimum version of something it needs. When in doubt, it is breaking.
+A breaking change is one after which someone who uses this has to change something: a removed or renamed command, tool, parameter, setting or public item, a different default or output that a program reads, a call or field of an HTTP API, or a higher minimum version of something it needs. When in doubt, it is breaking.
 
 - The version is in one place in the code: `Cargo.toml`, `__version__` of a Python package, or a file `VERSION` in a repository that has neither. Anything else that shows it is written by `scripts/release-version.sh`.
 - A pre-release has a suffix with a number, such as `1.0.0-rc.1`. The next one counts up. To leave the pre-releases, type the version.
@@ -51,6 +51,7 @@ This is enforced:
 | `NAME-VERSION-source.tar.gz` | Every release |
 | `SHA256SUMS`, with every other file | Every release |
 | `NAME-VERSION-TARGET.tar.gz`, one for each kind of computer, with the target as Rust names it | A release with programs |
+| `NAME-VERSION.openapi.json` | A release of an HTTP API ([openapi.md](openapi.md)) |
 | `NAME-VERSION.EXTENSION`, such as `agw-mcp-1.2.3.pyz` | A release with files that run on every computer |
 
 - **Programs** are built side by side, one job for each line of `scripts/release-targets.txt`. `scripts/release-target.sh VERSION TARGET` builds one of them and leaves the archive in `dist/`. A template for a language can bring that script.
@@ -58,6 +59,21 @@ This is enforced:
 - A repository with neither has the source only.
 
 When one of them fails, nothing is merged, tagged or published. A file is never added to a published release, or replaced.
+
+## Container image
+
+A program that runs as a service can also be released as an [OCI](https://opencontainers.org) image. It needs a `Containerfile` at the top of the repository; without one there is no image.
+
+- **Name:** `ghcr.io/OWNER/REPOSITORY:1.2.3`, without the `v`. There is no `latest` and no `1.2`, for the same reason that no tag moves. The notes have the digest.
+- **Kinds of computer:** the same as the programs of the release. They are not compiled again. `scripts/release-image.sh VERSION FOLDER` puts what the image needs in a folder and prints the platforms.
+- **Content:** the program and what it needs to run, from a base image without a shell or package manager. The base is named with its digest.
+- **It runs as a user without rights,** and works with a file system that is read-only.
+- **State is in a volume, and settings are mounted.** The image has no secret, and no default for one. Nothing secret is given as an argument, because others can read those.
+- **It stops when it is told to,** and exits with the same codes as the program, so that whatever starts it can decide about starting it again.
+- `scripts/check-image.sh IMAGE VERSION`, when there is one, starts the image before anything is merged.
+- An image for a device that can cause harm is never updated by itself.
+
+The image is private when the repository is.
 
 ## Notes
 

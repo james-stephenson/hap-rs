@@ -3,7 +3,8 @@
 
   release.py plan [--version X.Y.Z]                what would be released, as key=value lines
   release.py apply NEW                             write the version and the changelog section of a release
-  release.py notes VERSION [--files DIR]           print the release notes; DIR has the files that are attached
+  release.py notes VERSION [--files DIR] [--image NAME --digest DIGEST]
+                                                   print the release notes; DIR has the files that are attached
   release.py check --base REV --branch NAME --title TITLE [--body-file FILE]
                                                    Semantic Versioning in a pull request
   release.py targets                               what scripts/release-targets.txt lists, as JSON
@@ -279,7 +280,7 @@ def size(count):
     return f"{count / 1e6:.1f} MB" if count >= 1e6 else f"{max(1, round(count / 1e3))} KB"
 
 
-def notes(version, files):
+def notes(version, files, image="", digest=""):
     text = section(changelog(), version)
     if text is None:
         raise NotPossible(f"CHANGELOG.md has no section for {version}")
@@ -297,6 +298,9 @@ def notes(version, files):
         rows = [f"| `{p.name}` | {size(p.stat().st_size)} | `{hashlib.sha256(p.read_bytes()).hexdigest()}` |" for p in listed]
         out += ["## Files", "| File | Size | SHA-256 |\n| --- | --- | --- |\n" + "\n".join(rows),
                 "Check a download with `shasum -a 256 -c SHA256SUMS --ignore-missing`."]
+    if image:
+        out += ["## Container image", f"```\n{image}\n```",
+                f"It has the same programs, and is never replaced. To be sure of the content, use `{image}@{digest}`."]
     out.append(f"**All changes:** [{previous}...{tag}]({url}/compare/{previous}...{tag})" if previous
                else f"**All changes:** this is the first release. Every commit is in [{tag}]({url}/commits/{tag}).")
     return "\n\n".join(out) + "\n"
@@ -377,6 +381,8 @@ def main():
     n = sub.add_parser("notes")
     n.add_argument("version")
     n.add_argument("--files")
+    n.add_argument("--image", default="")
+    n.add_argument("--digest", default="")
     k = sub.add_parser("check")
     k.add_argument("--base", required=True)
     k.add_argument("--branch", required=True)
@@ -396,7 +402,7 @@ def main():
     elif a.command == "check":
         return 0 if check(a.base, a.branch, a.title, a.body_file.read_text(encoding="utf-8") if a.body_file else "") else 1
     elif a.command == "notes":
-        print(notes(a.version, a.files), end="")
+        print(notes(a.version, a.files, a.image, a.digest), end="")
     else:
         p.print_help()
         return 2

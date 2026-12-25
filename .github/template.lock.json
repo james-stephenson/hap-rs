@@ -8,6 +8,10 @@
       "from": "base-template",
       "sha256": "e002fc7d5519f3f09a9a8d2cce6bb5ea999bf90447988f1b6fb658d5ef443de4"
     },
+    ".github/check_api.py": {
+      "from": "base-template",
+      "sha256": "85d3aad85c4d357d061ef8c147a575523fbc48698ed7871e72a0ca51f6f8cd1c"
+    },
     ".github/check_issues.py": {
       "from": "base-template",
       "sha256": "faef437d48ab09607ee93ca77869252adebbaa4d07d7756051978fd89a82952d"
@@ -22,7 +26,7 @@
     },
     ".github/release.py": {
       "from": "base-template",
-      "sha256": "e57a373eaf52b30760494826b16dba4bb6c8f9b481810a85375c530d3635ecf6"
+      "sha256": "9bb10e4c60eb970306201fe9069014c4fb28aea4aab0fe34b7725a90926bae1b"
     },
     ".github/setup_repo.py": {
       "from": "base-template",
@@ -34,11 +38,11 @@
     },
     ".github/workflows/conventional.yml": {
       "from": "base-template",
-      "sha256": "bcc20ac8b122bb70c8e7ea401b54243a41a6a98a2995c683b15feff519254e29"
+      "sha256": "9b09a84fbd48443bd311cdb721e4756f189fa23870efba910f842cc26b115903"
     },
     ".github/workflows/release.yml": {
       "from": "base-template",
-      "sha256": "3eda2f705df56ecc2681953c5030582a3c7ab8ec49a39b61603efddbeb3e836c"
+      "sha256": "438d35c19d05732e8d143f73f980d3031de5fe2fc5b4849486be1dbcd30c46e2"
     },
     "commitlint.config.mjs": {
       "from": "base-template",
@@ -48,13 +52,21 @@
       "from": "base-template",
       "sha256": "f24c69ed47cb0881c67e243ed2e4998bac853eb8629fc672df91553b2cd2be19"
     },
+    "docs/openapi.md": {
+      "from": "base-template",
+      "sha256": "55f8c73343120d393bb8f141a854ec2b916eff8ef23920a021ef93caff367741"
+    },
     "docs/releases.md": {
       "from": "base-template",
-      "sha256": "f4e43e7500c002a146645d0eed26feaba10935226b94b27af79edb55880605e8"
+      "sha256": "c41a71c12c36080e91f670450c931d03445ce6622ba4a58cdb34df7295f58ae8"
     },
     "docs/templates.md": {
       "from": "base-template",
-      "sha256": "cc0e425209a8fa05e6594c6f5de811a64914dcc23270c3a6b922afc93e99f8ba"
+      "sha256": "22297f12deb1971cb2678815307753d690fa9eebb62ccd2328f4ac9c20ecb653"
+    },
+    "scripts/release-image.sh": {
+      "from": "rust-template",
+      "sha256": "870626940bad013377d08d5f3344784cbd735f54167c7a55a7d49707fddea07b"
     },
     "scripts/release-target.sh": {
       "from": "rust-template",
