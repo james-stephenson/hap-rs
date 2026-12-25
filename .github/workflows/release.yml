@@ -105,6 +105,10 @@ jobs:
         with:
           python-version-file: repo/.python-version
           allow-prereleases: true
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        if: hashFiles('repo/uv.lock') != ''
+        with:
+          version: "0.14.0"
       - name: Write the version and the changelog
         env:
           VERSION: ${{ needs.plan.outputs.version }}
@@ -159,6 +163,10 @@ jobs:
         with:
           python-version-file: repo/.python-version
           allow-prereleases: true
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        if: hashFiles('repo/uv.lock') != ''
+        with:
+          version: "0.14.0"
       - name: Write the version and the changelog
         env:
           VERSION: ${{ needs.plan.outputs.version }}
