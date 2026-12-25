@@ -10,9 +10,8 @@ This file describes `main` as it is once the change carrying this version is mer
 Apple's current definitions, current stable Rust, and a small CI that can be trusted. The repository is a fork of
 `ewilken/hap-rs`.
 
-**Where it stands.** The foundation and the current HomeKit definitions (metadata 889) are done. Accessory endpoints
-answer only verified sessions, and pairing and value limits are enforced. Other defects remain, so keep the server on
-a trusted network. It has not been paired with a real Apple device since pair setup moved to srp 0.6.
+**Where it stands.** The foundation, the current HomeKit definitions (metadata 889) and the known defects are done. It
+has not been paired with a real Apple device since pair setup moved to srp 0.6, which is what comes next (P1).
 
 **Next action:** the item marked in progress in the pinned [status issue](https://github.com/james-stephenson/hap-rs/issues/37),
 which holds the order of all work.
@@ -24,8 +23,8 @@ Read an issue and make it ready, as [issues.md](issues.md) says, before starting
 | --- | --- | --- | --- |
 | 1 | Foundation: dependencies, CI and conventions | A clean tree with checks on every pull request | Done |
 | 2 | Current HomeKit definitions | Accessories are built from Apple's metadata 889 | Done |
-| 3 | Defects | Only paired controllers can reach accessories, and bad input cannot crash the server | Next |
-| 4 | Proof on real devices | Pairing and control are verified with Apple hardware | Planned |
+| 3 | Defects | Only paired controllers can reach accessories, and bad input cannot crash the server | Done |
+| 4 | Proof on real devices | Pairing and control are verified with Apple hardware | Next |
 | 5 | Newer protocol stack | The newest crypto crates and hyper 1.x | Planned, partly blocked |
 | 6 | Housekeeping | The repository describes this fork, with less noise | Planned |
 

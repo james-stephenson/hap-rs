@@ -100,6 +100,12 @@ sha2 0.10, hkdf 0.12 and srp 0.6 belong together. Moving to the newest RustCrypt
 - **Declared limits are enforced on every write**, the accessory's own included. A float that is not on a step is
   accepted as sent: HAP leaves rounding to the accessory, and controllers send such values after converting units.
 
+## Network addresses
+
+- **Announce only what the server answers on.** One `Config::host` is announced alone; an unspecified one announces the
+  local network's addresses, without VPN, loopback and link-local ones. The default host is a local IPv4 address.
+- **The mDNS responder runs on its own thread** (#32), so that no application runtime can drop its task first.
+
 ## Upstream
 
 - **Security advisories stay in this repository for now** (the owner, 2026-12-24). Leave them as drafts: do not publish
