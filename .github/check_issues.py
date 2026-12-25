@@ -7,6 +7,7 @@
   check_issues.py --template TYPE                           print an empty body
   check_issues.py --pull-request                            the issues named by the description in $BODY, and a
                                                             warning when the status issue is out of date
+  check_issues.py --plan                                    print the plan of the status issue, with the titles
   check_issues.py --self-test
 
 Exit code: 0 when everything passes, 1 when something does not, 2 when the check could not run.
@@ -216,9 +217,9 @@ def check_status(title, body, issues):
             problems.append(f"#{n} is not an issue of this repository")
             continue
         severity = [s for s in SEVERITIES if s in issue["labels"]]
-        wanted = issue["title"] + (f" ({severity[0]})" if severity else "")
+        wanted = f"({severity[0]})" if severity else ""
         if shown != wanted:
-            problems.append(f"#{n} should read `#{n} {wanted}`")
+            problems.append(after_number(n, shown, wanted, issue["title"]))
         if (box.group(1) != " ") != (issue["state"] == "CLOSED"):
             problems.append(f"#{n} is {issue['state'].lower()}, but its box says otherwise")
     for n in MENTION.findall((re.search(r"^\*\*Working on:\*\*(.*)$", body, re.M) or [None, ""])[1]):
@@ -231,6 +232,24 @@ def check_status(title, body, issues):
     if re.search(r"^- \[", re.sub(r"<details>.*?</details>", "", later, flags=re.S), re.M):
         problems.append("a list under Later is not folded with `<details>`")
     return problems + check_needs_you(parts, live)
+
+
+def after_number(n, shown, wanted, title):
+    """What to do about the text after a number. GitHub shows the title of an issue in a list, so it is never written."""
+    line = f"`#{n}{' ' + wanted if wanted else ''}`"
+    if shown.lower().startswith(title.lower()[:20]):
+        return f"#{n} repeats its title, which GitHub shows already; write only {line}"
+    if not shown:
+        return f"#{n} should read {line}"
+    return f"#{n} has other text after the number; write only {line}, and a note on an indented line below"
+
+
+def with_titles(body, issues):
+    """The plan for someone who reads the text and not the page, where a number has no title."""
+    def add(found):
+        n = int(found.group(2))
+        return f"{found.group(1)}#{n} {issues[n]['title']}" if n in issues else found.group(0)
+    return re.sub(r"^(\s*- (?:\[[ xX]\] )?(?:\*\*)?)#(\d+)\b", add, body.replace("\r\n", "\n"), flags=re.M)
 
 
 def check_needs_you(parts, live):
@@ -254,8 +273,8 @@ def check_needs_you(parts, live):
     for n, item in listed.items():
         if n not in live or "decision" not in live[n]["labels"]:
             problems.append(f"#{n} under Decisions is not an open decision")
-        elif not item.split("\n")[0].endswith(f"#{n} {live[n]['title']}"):
-            problems.append(f"#{n} should read `#{n} {live[n]['title']}`")
+        elif not re.fullmatch(rf"- \[[ xX]\] (?:\*\*)?#{n}(?:\*\*)?", item.split("\n")[0].strip()):
+            problems.append(after_number(n, item.split("\n")[0].split(f"#{n}", 1)[1].strip(" *"), "", live[n]["title"]))
         elif "**Answered" not in item and not ("**Recommended:**" in item and "**If you do not answer:**" in item):
             problems.append(f"#{n} needs the lines **Recommended:** and **If you do not answer:**")
     for n in sorted(n for n, i in live.items() if "decision" in i["labels"] and n not in listed):
@@ -405,43 +424,51 @@ def self_test(required):
         9: {"title": STATUS_TITLE, "state": "OPEN", "labels": ["status"], "milestone": None},
     }
     plan = ("**Goal:** x.\n**Working on:** #2\n\n## Needs you\n### Decisions\n"
-            "- [ ] #5 Should it?\n  - **Recommended:** yes.\n  - **If you do not answer:** no.\n\n### To do\n- None\n\n"
+            "- [ ] #5\n  - **Recommended:** yes.\n  - **If you do not answer:** no.\n\n### To do\n- None\n\n"
             "## The plan\n| Phase | When it is done | State |\n| --- | --- | --- |\n"
-            "| Phase 1: a | x | **Now** |\n| Phase 2: b | y | Next |\n\n## Now: a\n### First\n- [x] #1 It fails (P1)\n"
-            "- [ ] **#2 Add it**, in progress\n  - Needs o/r#7.\n\n## Later\n<details><summary>Phase 2: b</summary>\n\n"
-            "- [ ] #3 Later\n- [ ] #4 Some day\n\n</details>\n")
+            "| Phase 1: a | x | **Now** |\n| Phase 2: b | y | Next |\n\n## Now: a\n### First\n- [x] #1 (P1)\n"
+            "- [ ] **#2**, in progress\n  - Needs o/r#7.\n\n## Later\n<details><summary>Phase 2: b</summary>\n\n"
+            "- [ ] #3\n- [ ] #4\n\n</details>\n")
     boards = [
         ("a good status issue", plan, None),
         ("a box that was not ticked", plan.replace("[x] #1", "[ ] #1"), "is closed"),
         ("a box ticked too early", plan.replace("[ ] **#2", "[x] **#2"), "is open"),
-        ("a changed title", plan.replace("#2 Add it", "#2 Add that"), "should read"),
+        ("a title after the number", plan.replace("**#2**", "**#2 Add it**"), "repeats its title"),
+        ("a title of a bug", plan.replace("#1 (P1)", "#1 It fails (P1)"), "repeats its title"),
+        ("another text after the number", plan.replace("- [ ] #3\n", "- [ ] #3 when there is time\n"), "a note on an indented line"),
+        ("a title of a decision", plan.replace("- [ ] #5\n", "- [ ] #5 Should it?\n"), "repeats its title"),
         ("a bug without its severity", plan.replace(" (P1)", ""), "should read"),
-        ("a bare number", plan.replace("**#2 Add it**, in progress", "#2"), "should read"),
-        ("a numbered list", plan.replace("- [ ] **#2 Add it**, in progress", "1. #2"), "not a checkbox"),
-        ("an open issue left out", plan.replace("- [ ] **#2 Add it**, in progress\n", "").replace("#2\n", "none\n"), "not in Now"),
-        ("a later issue left out", plan.replace("- [ ] #4 Some day\n", ""), "not in Now"),
+        ("a number alone", plan.replace("**#2**, in progress", "#2"), None),
+        ("in progress without bold", plan.replace("**#2**, in progress", "#2, in progress"), None),
+        ("a numbered list", plan.replace("- [ ] **#2**, in progress", "1. #2"), "not a checkbox"),
+        ("an open issue left out", plan.replace("- [ ] **#2**, in progress\n", "").replace("#2\n", "none\n"), "not in Now"),
+        ("a later issue left out", plan.replace("- [ ] #4\n", ""), "not in Now"),
         ("a later list in the open", plan.replace("<details><summary>Phase 2: b</summary>\n", "").replace("</details>\n", ""), "not folded"),
-        ("a decision left out", plan.replace("- [ ] #5 Should it?", "- None"), "is an open decision"),
+        ("a decision left out", plan.replace("- [ ] #5\n", "- None\n"), "is an open decision"),
         ("a decision without a default", plan.replace("  - **If you do not answer:** no.\n", ""), "needs the lines"),
-        ("a decision that is settled", plan.replace("- [ ] #5 Should", "- [ ] #1 It fails\n- [ ] #5 Should"), "not an open decision"),
+        ("a decision that is settled", plan.replace("- [ ] #5\n", "- [ ] #1\n- [ ] #5\n"), "not an open decision"),
         ("an empty part for the owner", plan.replace("### To do\n- None\n", "### To do\n"), "To do"),
         ("a phase without a row", plan.replace("| Phase 2: b | y | Next |\n", ""), "no row for"),
         ("no current phase", plan.replace("**Now**", "Next"), "exactly one row"),
         ("working on something closed", plan.replace("on:** #2", "on:** #1"), "not open"),
         ("no section for the owner", plan.replace("## Needs you", "## Other"), "Needs you"),
         ("the owner comes last", plan.replace("## The plan", "## Zz").replace("## Needs you", "## The plan\n| Phase 1: a | x | **Now** |\n| Phase 2: b | x | Next |\n\n## Needs you"), "comes before"),
-        ("an unknown number", plan.replace("- [x] #1", "- [ ] #8 X\n- [x] #1"), "not an issue"),
+        ("an unknown number", plan.replace("- [x] #1", "- [ ] #8\n- [x] #1"), "not an issue"),
     ]
     for name, text, expect in boards:
         got = check_status(STATUS_TITLE, text, known)
         if not (got == [] if expect is None else len(got) == 1 and expect in got[0]):
             failed += 1
             print(f"FAIL {name}: {got}")
+    filled = with_titles(plan, known)
+    if "- [ ] **#2 Add it**, in progress" not in filled or "- [ ] #5 Should it?" not in filled or "**Working on:** #2\n" not in filled:
+        failed += 1
+        print(f"FAIL the plan with titles: {filled}")
     warning = plan_warning(7, ["#1 is closed, 100% done", "#2 is open"]) or ""
     if plan_warning(7, []) is not None or "\n" in warning or not warning.endswith("%0A- #1 is closed, 100%25 done%0A- #2 is open"):
         failed += 1
         print(f"FAIL the warning about the plan: {warning}")
-    total = len(cases) + len(texts) + len(gates) + len(boards) + 7
+    total = len(cases) + len(texts) + len(gates) + len(boards) + 8
     print(f"{total - failed} of {total} passed")
     return failed == 0
 
@@ -455,6 +482,7 @@ def main():
     p.add_argument("--template", choices=TYPES)
     p.add_argument("--self-test", action="store_true")
     p.add_argument("--pull-request", action="store_true")
+    p.add_argument("--plan", action="store_true")
     a = p.parse_args()
     required = required_sections()
     if a.self_test:
@@ -463,6 +491,10 @@ def main():
         ok = check_pull_request(os.environ.get("BODY"), required)
         warn_about_plan()
         return 0 if ok else 1
+    if a.plan:
+        for i in gh_json("issue", "list", "--state", "open", "--label", "status", "--json", "body"):
+            print(with_titles(i["body"], all_issues()))
+        return 0
     if a.template:
         accept = "- [ ] "
         if a.template == "decision":
