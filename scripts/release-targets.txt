@@ -1,0 +1,2 @@
+# This is a library. Its only program writes the generated modules, for those who work on it.
+none # hap-codegen is a tool for this repository

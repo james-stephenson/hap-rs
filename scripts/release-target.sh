@@ -5,8 +5,8 @@
 # Usage: scripts/release-target.sh VERSION TARGET
 #
 # The archive has the programs, the README and the license. When scripts/release-pack.sh exists, it gets the folder and
-# the target, and can put more in. A Linux target is built with zig, so it needs no other compiler; with musl the program
-# is static and runs on any distribution. This file belongs to rust-template; change it there (docs/templates.md).
+# the target, and can put more in. A Linux or Mac target is built with zig, so a Linux runner builds all of them; with musl
+# a Linux program is static and runs on any distribution. This file belongs to rust-template; change it there (docs/templates.md).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 version=$1
@@ -16,13 +16,20 @@ rustup toolchain install # the one in rust-toolchain.toml, when there is one
 rustup target add "$target"
 build=(cargo build)
 case $target in
-  *-linux-*)
+  *-linux-* | *-apple-darwin)
     if ! command -v cargo-zigbuild > /dev/null; then
       python3 -m venv "${RUNNER_TEMP:-/tmp}/zigbuild"
       "${RUNNER_TEMP:-/tmp}/zigbuild/bin/pip" install --quiet cargo-zigbuild==0.25.1 # brings zig with it
       export PATH="${RUNNER_TEMP:-/tmp}/zigbuild/bin:$PATH"
     fi
     build=(cargo zigbuild)
+    if [[ $target == *-apple-darwin ]] && [ "$(uname -s)" != Darwin ]; then
+      # The linker has to know which functions the frameworks of macOS have. Each line of this file names one:
+      # FRAMEWORK FUNCTION. The program uses the real framework of the Mac that it runs on.
+      frameworks="$PWD/target/frameworks"
+      python3 scripts/apple-frameworks.py "$frameworks"
+      export RUSTFLAGS="${RUSTFLAGS:-} -L framework=$frameworks"
+    fi
     ;;
 esac
 "${build[@]}" --workspace --bins --release --locked --target "$target"

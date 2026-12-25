@@ -26,7 +26,7 @@
     },
     ".github/release.py": {
       "from": "base-template",
-      "sha256": "9bb10e4c60eb970306201fe9069014c4fb28aea4aab0fe34b7725a90926bae1b"
+      "sha256": "0e2692dc0bcadd7b7265cadd8a683581ff0d5fd0dc98b3108db17b88880537fc"
     },
     ".github/setup_repo.py": {
       "from": "base-template",
@@ -42,7 +42,7 @@
     },
     ".github/workflows/release.yml": {
       "from": "base-template",
-      "sha256": "438d35c19d05732e8d143f73f980d3031de5fe2fc5b4849486be1dbcd30c46e2"
+      "sha256": "0cd9107c242de1387070b03b798b9757dd550d981d87326e5ff87e95a8f002ba"
     },
     "commitlint.config.mjs": {
       "from": "base-template",
@@ -58,11 +58,15 @@
     },
     "docs/releases.md": {
       "from": "base-template",
-      "sha256": "c41a71c12c36080e91f670450c931d03445ce6622ba4a58cdb34df7295f58ae8"
+      "sha256": "2444d1a2d1944ae945ccd51c09619048b2103b63c7f3ee8880fbaee16b294ef7"
     },
     "docs/templates.md": {
       "from": "base-template",
       "sha256": "22297f12deb1971cb2678815307753d690fa9eebb62ccd2328f4ac9c20ecb653"
+    },
+    "scripts/apple-frameworks.py": {
+      "from": "rust-template",
+      "sha256": "a5aa93a1c32b9d13641e88b02422ab8bd76f13512d31c33e7b5aadf53c3d6a75"
     },
     "scripts/release-image.sh": {
       "from": "rust-template",
@@ -70,7 +74,7 @@
     },
     "scripts/release-target.sh": {
       "from": "rust-template",
-      "sha256": "f26d82dbdbcd0ce6c416fb948013c1637255d40ed3870400139c5ea1c5c7fdc3"
+      "sha256": "1f1ebc36810ef6f84118f185c800ca4e91c07383bbdd13b130defc825ec94aa8"
     }
   },
   "sections": {
@@ -95,6 +99,9 @@
     },
     "docs/roadmap.md": {
       "from": "base-template"
+    },
+    "scripts/release-targets.txt": {
+      "from": "rust-template"
     }
   }
 }
