@@ -15,7 +15,7 @@ use hap::{
     storage::{FileStorage, Storage},
 };
 
-/// The runtime is never dropped: dropping one while a server exists aborts the process (#32).
+/// A runtime that outlives the tests, so that their servers keep running.
 fn runtime() -> &'static tokio::runtime::Runtime {
     static RUNTIME: OnceLock<tokio::runtime::Runtime> = OnceLock::new();
     RUNTIME.get_or_init(|| {

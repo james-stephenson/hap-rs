@@ -6,22 +6,23 @@ use crate::pointer;
 /// An mDNS Responder. Used to announce the Accessory's name and HAP TXT records to potential controllers.
 pub struct MdnsResponder {
     config: pointer::Config,
-    responder: Responder,
+    // Declared before the responder, so that it is dropped first: it says goodbye through the responder.
     service: Option<Service>,
-    task: Option<Box<dyn futures::Future<Output = ()> + Unpin + std::marker::Send>>,
+    responder: Responder,
 }
 
 impl MdnsResponder {
     /// Creates a new mDNS Responder.
+    ///
+    /// It runs on a thread of its own. On the application's runtime its task could be dropped before the responder,
+    /// and `libmdns` panics when it then tries to say goodbye.
     pub async fn new(config: pointer::Config) -> Self {
-        let (responder, task) =
-            libmdns::Responder::with_default_handle().expect("creating mDNS responder");
+        let responder = Responder::new_with_ip_list(Vec::new()).expect("creating mDNS responder");
 
         MdnsResponder {
             config,
-            responder,
             service: None,
-            task: Some(task),
+            responder,
         }
     }
 
@@ -49,22 +50,5 @@ impl MdnsResponder {
         ));
 
         debug!("setting mDNS records: {:?}", &tr);
-    }
-
-    /// Returns the mDNS task to throw on a scheduler.
-    pub fn run_handle(
-        &mut self,
-    ) -> Box<dyn futures::Future<Output = ()> + Unpin + std::marker::Send> {
-        match self.task.take() {
-            Some(task) => task,
-            // if the task handle is gone, recreate the whole responder
-            None => {
-                let (responder, task) =
-                    libmdns::Responder::with_default_handle().expect("creating mDNS responder");
-                self.responder = responder;
-
-                task
-            }
-        }
     }
 }
