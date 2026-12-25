@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use futures::lock::Mutex;
-use log::debug;
+use log::{debug, error};
 use serde_json::json;
 
 use crate::{
@@ -12,6 +12,11 @@ use crate::{
     pointer,
     transport::http::{ReadResponseObject, Status, WriteObject, WriteResponseObject},
 };
+
+/// A number for a connection while it is open: each has its own list of event subscriptions.
+pub(crate) fn connection_id(event_subscriptions: &pointer::EventSubscriptions) -> u64 {
+    Arc::as_ptr(event_subscriptions) as *const () as u64
+}
 
 /// `AccessoryDatabase` is a wrapper type holding a list of accessories.
 pub struct AccessoryDatabase {
@@ -137,6 +142,16 @@ impl AccessoryDatabase {
     }
 
     /// Writes the value of a characteristic.
+    /// Tells every accessory that a connection has ended.
+    pub(crate) async fn connection_ended(&mut self, connection: u64) {
+        for accessory in &self.accessories {
+            let mut guard = accessory.lock().await;
+            if let Some(done) = guard.connection_ended(connection) {
+                done.await;
+            };
+        }
+    }
+
     pub(crate) async fn write_characteristic(
         &mut self,
         write_object: WriteObject,
@@ -151,7 +166,8 @@ impl AccessoryDatabase {
         'l: for accessory in self.accessories.iter_mut() {
             let mut a = accessory.lock().await;
             if a.get_id() == write_object.aid {
-                for service in a.get_mut_services() {
+                let mut written = false;
+                's: for service in a.get_mut_services() {
                     for characteristic in service.get_mut_characteristics() {
                         if characteristic.get_id() == write_object.iid {
                             let characteristic_perms = characteristic.get_perms();
@@ -181,7 +197,7 @@ impl AccessoryDatabase {
                             if let Some(value) = write_object.value {
                                 if characteristic_perms.contains(&Perm::PairedWrite) {
                                     match characteristic.set_value(value).await {
-                                        Ok(()) => {}
+                                        Ok(()) => written = true,
                                         Err(
                                             Error::ValueBelowMinValue
                                             | Error::ValueAboveMaxValue
@@ -198,10 +214,22 @@ impl AccessoryDatabase {
                                     result_object.status = Status::ReadOnlyCharacteristic as i32;
                                 }
                             }
-                            break 'l;
+                            break 's;
                         }
                     }
                 }
+                // Tell the accessory, now that its characteristics are no longer borrowed.
+                if written {
+                    if let Some(done) =
+                        a.written(write_object.iid, connection_id(event_subscriptions))
+                    {
+                        if let Err(e) = done.await {
+                            error!("acting on a write failed: {}", e);
+                            result_object.status = Status::ServiceCommunicationFailure as i32;
+                        }
+                    }
+                }
+                break 'l;
             }
         }
 
@@ -217,7 +245,8 @@ impl AccessoryDatabase {
 
         let json = json!({ "accessories": accessory_values });
 
-        debug!("accessory list JSON: {}", &json);
+        // The list is not logged: it holds every value, a camera stream's keys among them.
+        debug!("sending the list of {} accessories", self.accessories.len());
 
         Ok(serde_json::to_vec(&json)?)
     }

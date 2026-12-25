@@ -13,6 +13,7 @@ use std::{
     time::Duration,
 };
 
+use base64::prelude::{BASE64_STANDARD, Engine};
 use chacha20poly1305::{ChaCha20Poly1305, KeyInit, Nonce, aead::Aead, aead::Payload};
 use ed25519_dalek::{Signer, SigningKey};
 use futures::future::{BoxFuture, FutureExt};
@@ -22,11 +23,20 @@ use hap::{
         AccessoryCategory, AccessoryInformation, HapAccessory, lightbulb::LightbulbAccessory,
         switch::SwitchAccessory,
     },
-    characteristic::CharacteristicCallbacks,
+    camera::{
+        AudioCodec, Endpoint, PreparedStream, Resolution, SampleRate, SelectedStreamConfiguration,
+        SetupEndpointsRequest, StreamHandler, StreamSessions, SupportedAudioStreamConfiguration,
+        SupportedVideoStreamConfiguration, VideoLevel, VideoProfile,
+    },
+    characteristic::{CharacteristicCallbacks, HapCharacteristic},
     pairing::{Pairing, Permissions},
     serde_json::{Value, json},
     server::{IpServer, Server},
     service::HapService,
+    service::{
+        accessory_information::AccessoryInformationService,
+        camera_stream_management::CameraStreamManagementService,
+    },
     storage::{FileStorage, Storage},
 };
 use sha2::Sha512;
@@ -49,6 +59,9 @@ fn runtime() -> &'static tokio::runtime::Runtime {
 }
 
 struct TestServer {
+    /// What the streaming camera's application was asked to do.
+    log: Log,
+    stream: StreamIds,
     port: u16,
     /// How often the lightbulb's write callback ran.
     writes: Arc<AtomicUsize>,
@@ -86,6 +99,7 @@ fn start_server(name: &str, paired: bool) -> TestServer {
         let server = IpServer::new(config, storage).await.unwrap();
         let mut bulb = LightbulbAccessory::new(1, AccessoryInformation::default()).unwrap();
         let writes = Arc::new(AtomicUsize::new(0));
+        let log = Log::default();
         let counter = writes.clone();
         bulb.lightbulb
             .power_state
@@ -99,12 +113,21 @@ fn start_server(name: &str, paired: bool) -> TestServer {
         server.add_accessory(bulb).await.unwrap();
         let camera = Camera(SwitchAccessory::new(2, AccessoryInformation::default()).unwrap());
         server.add_accessory(camera).await.unwrap();
+        let stream = StreamingCamera::new(3, log.clone()).await;
+        let ids = StreamIds {
+            setup: stream.stream.setup_endpoint.get_id(),
+            selected: stream.stream.selected_stream_configuration.get_id(),
+            status: stream.stream.streaming_status.get_id(),
+        };
+        server.add_accessory(stream).await.unwrap();
         tokio::spawn(async move { server.run_handle().await.unwrap() });
         tokio::time::sleep(Duration::from_millis(500)).await;
         TestServer {
             port,
             writes,
             power,
+            log,
+            stream: ids,
         }
     })
 }
@@ -554,4 +577,279 @@ fn a_removed_pairing_loses_its_open_sessions() {
     // Removing its own pairing is still answered, and ends that session too.
     remove_pairing(&mut admin, PAIRING_ID);
     assert_eq!(admin.request("GET", "/accessories", b"").0, 470);
+}
+
+type Log = Arc<std::sync::Mutex<Vec<String>>>;
+
+#[derive(Clone, Copy)]
+struct StreamIds {
+    setup: u64,
+    selected: u64,
+    status: u64,
+}
+
+/// An application that records what it is asked to do.
+struct Recorder(Log);
+
+impl Recorder {
+    fn note(&self, what: impl Into<String>) {
+        self.0.lock().unwrap().push(what.into());
+    }
+}
+
+#[async_trait::async_trait]
+impl StreamHandler for Recorder {
+    async fn prepare(&self, request: &SetupEndpointsRequest) -> std::io::Result<PreparedStream> {
+        self.note(format!(
+            "prepare {} {}",
+            request.session_id[0], request.controller.video_port
+        ));
+        Ok(PreparedStream {
+            accessory: Endpoint {
+                address: "127.0.0.1".parse().unwrap(),
+                video_port: 5000,
+                audio_port: 5002,
+            },
+            video_ssrc: 7,
+            audio_ssrc: 8,
+        })
+    }
+
+    async fn start(
+        &self,
+        request: &SetupEndpointsRequest,
+        selected: &SelectedStreamConfiguration,
+    ) -> std::io::Result<()> {
+        let width = selected.video.and_then(|v| v.resolution).map(|r| r.width);
+        self.note(format!("start {} {width:?}", request.session_id[0]));
+        Ok(())
+    }
+
+    async fn reconfigure(&self, _: &SelectedStreamConfiguration) -> std::io::Result<()> {
+        self.note("reconfigure");
+        Ok(())
+    }
+
+    async fn stop(&self, session_id: [u8; 16]) {
+        self.note(format!("stop {}", session_id[0]));
+    }
+}
+
+struct StreamingCamera {
+    id: u64,
+    information: AccessoryInformationService,
+    stream: CameraStreamManagementService,
+    sessions: StreamSessions,
+}
+
+impl StreamingCamera {
+    async fn new(id: u64, log: Log) -> StreamingCamera {
+        let mut stream = CameraStreamManagementService::new(20, id);
+        let sessions = StreamSessions::new(Arc::new(Recorder(log)));
+        let video = SupportedVideoStreamConfiguration {
+            profiles: vec![VideoProfile::Main],
+            levels: vec![VideoLevel::Level4_0],
+            resolutions: vec![Resolution {
+                width: 640,
+                height: 360,
+                frames_per_second: 30,
+            }],
+        };
+        let audio = SupportedAudioStreamConfiguration {
+            codecs: vec![(AudioCodec::Opus, SampleRate::Khz24)],
+            comfort_noise: false,
+        };
+        sessions
+            .configure(&mut stream, &video, &audio)
+            .await
+            .unwrap();
+        StreamingCamera {
+            id,
+            information: AccessoryInformation::default().to_service(1, id).unwrap(),
+            stream,
+            sessions,
+        }
+    }
+}
+
+impl HapAccessory for StreamingCamera {
+    fn get_id(&self) -> u64 {
+        self.id
+    }
+
+    fn set_id(&mut self, id: u64) {
+        self.id = id;
+    }
+
+    fn get_service(&self, hap_type: HapType) -> Option<&dyn HapService> {
+        self.get_services()
+            .into_iter()
+            .find(|s| s.get_type() == hap_type)
+    }
+
+    fn get_mut_service(&mut self, hap_type: HapType) -> Option<&mut dyn HapService> {
+        self.get_mut_services()
+            .into_iter()
+            .find(|s| s.get_type() == hap_type)
+    }
+
+    fn get_services(&self) -> Vec<&dyn HapService> {
+        vec![&self.information, &self.stream]
+    }
+
+    fn get_mut_services(&mut self) -> Vec<&mut dyn HapService> {
+        vec![&mut self.information, &mut self.stream]
+    }
+
+    fn written(&mut self, iid: u64, connection: u64) -> Option<BoxFuture<'_, std::io::Result<()>>> {
+        Some(
+            self.sessions
+                .written(&mut self.stream, iid, connection)
+                .boxed(),
+        )
+    }
+
+    fn connection_ended(&mut self, connection: u64) -> Option<BoxFuture<'_, ()>> {
+        Some(
+            self.sessions
+                .connection_ended(&mut self.stream, connection)
+                .boxed(),
+        )
+    }
+}
+
+impl serde::Serialize for StreamingCamera {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        use serde::ser::SerializeStruct;
+        let mut state = serializer.serialize_struct("HapAccessory", 2)?;
+        state.serialize_field("aid", &self.id)?;
+        state.serialize_field("services", &self.get_services())?;
+        state.end()
+    }
+}
+
+/// A `SetupEndpoints` request for the session whose ID is all `id`.
+fn setup_request(id: u8) -> Vec<u8> {
+    let address = tlv(&[
+        (1, &[0]),
+        (2, b"127.0.0.1"),
+        (3, &6000u16.to_le_bytes()),
+        (4, &6002u16.to_le_bytes()),
+    ]);
+    let srtp = tlv(&[(1, &[0]), (2, &[id; 16]), (3, &[id; 14])]);
+    tlv(&[(1, &[id; 16]), (3, &address), (4, &srtp), (5, &srtp)])
+}
+
+/// A selected stream configuration: command 1 starts 640x360, command 0 ends.
+fn selection(id: u8, command: u8) -> Vec<u8> {
+    let session = tlv(&[(1, &[id; 16]), (2, &[command])]);
+    let attributes = tlv(&[
+        (1, &640u16.to_le_bytes()),
+        (2, &360u16.to_le_bytes()),
+        (3, &[30]),
+    ]);
+    let video = tlv(&[(3, &attributes)]);
+    tlv(&[(1, &session), (2, &video)])
+}
+
+/// Writes a TLV8 characteristic of the streaming camera and returns the response.
+fn write_tlv(conn: &mut Conn, iid: u64, value: &[u8]) -> (u16, Vec<u8>) {
+    let value = BASE64_STANDARD.encode(value);
+    let body = json!({ "characteristics": [{ "aid": 3, "iid": iid, "value": value }] });
+    conn.request(
+        "PUT",
+        "/characteristics",
+        &serde_json::to_vec(&body).unwrap(),
+    )
+}
+
+fn read_tlv(conn: &mut Conn, iid: u64) -> Vec<u8> {
+    let (status, body) = conn.request("GET", &format!("/characteristics?id=3.{iid}"), b"");
+    assert_eq!(status, 200);
+    let body: Value = serde_json::from_slice(&body).unwrap();
+    BASE64_STANDARD
+        .decode(body["characteristics"][0]["value"].as_str().unwrap())
+        .unwrap()
+}
+
+/// Waits for the application's log to read as expected.
+fn expect_log(server: &TestServer, expected: &[&str]) {
+    for _ in 0..50 {
+        if *server.log.lock().unwrap() == expected {
+            return;
+        }
+        std::thread::sleep(Duration::from_millis(100));
+    }
+    assert_eq!(*server.log.lock().unwrap(), expected);
+}
+
+#[test]
+fn a_controller_sets_up_starts_and_ends_a_stream() {
+    let server = start_server("stream", true);
+    let ids = server.stream;
+    let mut conn = Conn::verified(&server);
+
+    assert_eq!(write_tlv(&mut conn, ids.setup, &setup_request(1)).0, 204);
+    let answer = read_tlv(&mut conn, ids.setup);
+    assert_eq!(
+        (tlv_value(&answer, 1), tlv_value(&answer, 2)),
+        (Some(vec![1; 16]), Some(vec![0]))
+    );
+    assert_eq!(tlv_value(&answer, 6), Some(7u32.to_le_bytes().to_vec()));
+    assert_eq!(read_tlv(&mut conn, ids.status), [1, 1, 1]);
+    assert_eq!(write_tlv(&mut conn, ids.selected, &selection(1, 1)).0, 204);
+
+    // Only one stream at a time.
+    let mut second = Conn::verified(&server);
+    assert_eq!(write_tlv(&mut second, ids.setup, &setup_request(2)).0, 204);
+    assert_eq!(
+        tlv_value(&read_tlv(&mut second, ids.setup), 2),
+        Some(vec![1])
+    );
+
+    assert_eq!(write_tlv(&mut conn, ids.selected, &selection(1, 0)).0, 204);
+    assert_eq!(read_tlv(&mut conn, ids.status), [1, 1, 0]);
+    expect_log(&server, &["prepare 1 6000", "start 1 Some(640)", "stop 1"]);
+}
+
+#[test]
+fn a_stream_ends_with_its_connection_or_pairing() {
+    let server = start_server("stream-ends", true);
+    let ids = server.stream;
+
+    let mut conn = Conn::verified(&server);
+    write_tlv(&mut conn, ids.setup, &setup_request(3));
+    write_tlv(&mut conn, ids.selected, &selection(3, 1));
+    drop(conn);
+    expect_log(&server, &["prepare 3 6000", "start 3 Some(640)", "stop 3"]);
+
+    let mut other = Conn::verified_as(&server, OTHER_ID, OTHER_KEY);
+    write_tlv(&mut other, ids.setup, &setup_request(4));
+    remove_pairing(&mut Conn::verified(&server), OTHER_ID);
+    expect_log(
+        &server,
+        &[
+            "prepare 3 6000",
+            "start 3 Some(640)",
+            "stop 3",
+            "prepare 4 6000",
+            "stop 4",
+        ],
+    );
+}
+
+#[test]
+fn a_malformed_stream_value_is_an_error() {
+    let server = start_server("stream-malformed", true);
+    let mut conn = Conn::verified(&server);
+    for (iid, value) in [
+        (server.stream.setup, vec![1]),
+        (server.stream.selected, vec![1, 0]),
+        (server.stream.selected, selection(9, 1)),
+    ] {
+        let (status, body) = write_tlv(&mut conn, iid, &value);
+        assert_eq!(status, 207);
+        assert!(String::from_utf8_lossy(&body).contains("-70402"));
+    }
+    expect_log(&server, &[]);
 }
