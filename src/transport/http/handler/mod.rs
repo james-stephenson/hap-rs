@@ -13,6 +13,7 @@ pub mod identify;
 pub mod pair_setup;
 pub mod pair_verify;
 pub mod pairings;
+pub mod resource;
 
 pub trait HandlerExt {
     fn handle(
