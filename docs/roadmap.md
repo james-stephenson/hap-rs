@@ -29,6 +29,7 @@ Read an issue and make it ready, as [issues.md](issues.md) says, before starting
 | 5 | Newer protocol stack | The newest crypto crates and hyper 1.x | Planned, partly blocked |
 | 6 | Housekeeping | The repository describes this fork, with less noise | Planned |
 | 7 | Cameras | A camera built on this crate shows a picture and live video in the Home app | In progress |
+| 8 | Upstream issues | Every open upstream issue and pull request has a decision here | Planned, after cameras |
 
 Each unfinished item has a GitHub issue, linked in its row. The issue is the record of
 whether the item is done; a pull request closes it with `Closes #N`.
@@ -94,6 +95,12 @@ Found by reading the code; write a test that shows each one before fixing it.
 | C2 | Negotiate live streams with a controller | Planned | [#107](https://github.com/james-stephenson/hap-rs/issues/107) |
 | C3 | An IP camera accessory, with an example that streams a test picture | Planned | [#108](https://github.com/james-stephenson/hap-rs/issues/108) |
 | C4 | Show a live camera in the Home app on an iPhone | Planned | [#14](https://github.com/james-stephenson/hap-rs/issues/14) |
+
+## Phase 8: upstream issues
+
+| ID | Item | Status | Issue |
+| --- | --- | --- | --- |
+| U1 | Decide on every open upstream issue and pull request, and schedule what is to be done | Planned | [#113](https://github.com/james-stephenson/hap-rs/issues/113) |
 
 ## Not planned
 
