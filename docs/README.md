@@ -9,6 +9,7 @@ not in anyone's notes or local files.
 | [issues.md](issues.md) | How issues are written, labeled, checked and closed |
 | [releases.md](releases.md) | How a release is made: version, tag, files and notes |
 | [templates.md](templates.md) | Which files belong to a template, and how a change reaches every repository |
+| [upstream.md](upstream.md) | What was decided about each open upstream issue and pull request |
 | [decisions.md](decisions.md) | Choices already made, why, and pitfalls not to rediscover |
 | [../CONTRIBUTING.md](../CONTRIBUTING.md) | How a change is branched, checked, described and merged |
 
