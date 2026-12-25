@@ -2,9 +2,10 @@
 """Make a release, here or on GitHub, as the switch of the repository says (run_on.py). The result is the same.
 
   make_release.py --preview          the version and the notes; builds, merges and publishes nothing
+  make_release.py --preview --build  also run the checks and build everything, and start the image; publishes nothing
   make_release.py                    make it; the version is decided from the commits
   make_release.py --version 1.2.3    with this version
-  make_release.py --no-image         here only: without the container image, when Docker is not installed
+  make_release.py --no-image         here only: without the container image
 
 Here, everything happens in a temporary clone of `main` on GitHub, so your checkout does not matter and is not touched:
 the checks, a program for each line of scripts/release-targets.txt, the files, a checked pull request, the tag and the
@@ -25,6 +26,7 @@ import time
 from pathlib import Path
 
 import check_pull_request
+import oci
 from check_pull_request import CannotRun, login, must, run
 from run_on import read
 
@@ -73,32 +75,37 @@ def on_github(repo, env, version, preview):
         raise Failed("the workflow failed; the page says where. Without minutes no job starts: run_on.py local")
 
 
+def can_make_image(env, publish):
+    """Say what is missing for a container image, before anything is built."""
+    try:
+        if publish and not oci.may_push(env["GH_TOKEN"]):
+            raise CannotRun("the login of gh may not publish an image. Allow it once: gh auth refresh -h github.com -s write:packages")
+        if oci.MAC and oci.state() is None:
+            raise CannotRun("there is no virtual machine for images yet: python3 .github/oci.py setup")
+    except oci.CannotRun as error:
+        raise CannotRun(str(error)) from error
+
+
 def image(repo, version, root, folder, env):
-    """Build the container image, and return its name, its digest and the file that has it."""
-    if not (shutil.which("docker") and shutil.which("skopeo")):
-        raise CannotRun("the container image needs docker and skopeo. Install them, or leave the image out with --no-image")
+    """Build the container image, start it once, and return its name, its digest and the file that has it."""
     name, context, file = f"ghcr.io/{repo.lower()}:{version}", folder / "context", folder / "image.tar"
     context.mkdir()
     platforms = "linux/amd64"
     if (root / "scripts/release-image.sh").is_file():
         platforms = must("scripts/release-image.sh", version, str(context), cwd=root, env=env)
     else:
-        must("git", "worktree", "add", "--quiet", "--detach", str(context), "HEAD", cwd=root)
-    about = []
+        must("sh", "-c", 'git archive HEAD | tar -x -C "$1"', "sh", str(context), cwd=root)
     text = json.loads(must("gh", "repo", "view", repo, "--json", "description", env=env))["description"] or ""
-    for key, value in (("title", repo.split("/")[1]), ("version", version), ("source", f"https://github.com/{repo}"), ("description", text)):
-        about += ["--label", f"org.opencontainers.image.{key}={value}", "--annotation", f"index,manifest:org.opencontainers.image.{key}={value}"]
-    run("docker", "buildx", "create", "--name", "release", "--driver", "docker-container", env=env)
-    do("docker", "buildx", "build", "--builder", "release", "--file", str(root / "Containerfile"), "--platform", platforms, "--pull",
-       "--provenance=false", *about, "--output", f"type=oci,dest={file}", str(context), cwd=root, env=env)
-    raw = subprocess.run(["skopeo", "inspect", "--raw", f"oci-archive:{file}"], capture_output=True, env=env)
-    if raw.returncode:
-        raise Failed(raw.stderr.decode())
-    if (root / "scripts/check-image.sh").is_file():
-        own = "arm64" if os.uname().machine in ("arm64", "aarch64") else "amd64"
-        do("skopeo", "copy", "--quiet", "--override-os", "linux", "--override-arch", own, f"oci-archive:{file}", "docker-daemon:release:check", cwd=root, env=env)
-        do("scripts/check-image.sh", "release:check", version, cwd=root, env=env)
-    return name, "sha256:" + hashlib.sha256(raw.stdout).hexdigest(), file
+    about = [f"title={repo.split('/')[1]}", f"version={version}", f"source=https://github.com/{repo}", f"description={text}"]
+    try:
+        found = oci.build(context, file, name, platforms, root / "Containerfile", about)
+        if (root / "scripts/check-image.sh").is_file():
+            oci.load(file)
+            do("scripts/check-image.sh", name, version, cwd=root, env={**env, "OCI_RUN": f"{sys.executable} {root}/.github/oci.py run"})
+    except oci.CannotRun as error:
+        raise Failed(str(error)) from error
+    print(f"{name}@{found} for {platforms}")
+    return name, found, file
 
 
 BODY = """## Summary
@@ -130,7 +137,7 @@ Docs: no state change
 """
 
 
-def here(repo, env, wanted, preview, with_image):
+def here(repo, env, wanted, preview, build, with_image):
     env = {**env, "GH_REPO": repo, "PYTHONDONTWRITEBYTECODE": "1"}
     secret = base64.b64encode(f"x-access-token:{env['GH_TOKEN']}".encode()).decode()
     login_once = ["-c", f"http.extraheader=AUTHORIZATION: basic {secret}"]  # for one command; never stored in the clone
@@ -146,15 +153,15 @@ def here(repo, env, wanted, preview, with_image):
         has_image = "Containerfile" in files
         old = must(sys.executable, "-c", "import sys; sys.path.insert(0, '.github'); import release; print(release.current_version())", cwd=root, env=env)
         must(*script, "apply", version, cwd=root, env=env)
-        if "scripts/release-version.sh" in files and old != version and not preview:
+        if "scripts/release-version.sh" in files and old != version and (build or not preview):
             do("scripts/release-version.sh", old, version, cwd=root, env=env)
-        if preview:
+        if preview and not build:
             print(must(*script, "notes", version, cwd=root, env=env))
             step(f"would release {repo} {version}, with programs for: {', '.join(targets) or 'none'}" + ("; and a container image" if has_image else ""))
             return
-        if has_image and with_image and not (shutil.which("docker") and shutil.which("skopeo")):
-            raise CannotRun("the container image needs docker and skopeo. Install them, or leave the image out with --no-image")
-        if json.loads(must("gh", "release", "list", "-R", repo, "--json", "tagName,isDraft", "--jq", f'[.[] | select(.tagName == "{tag}" and .isDraft)]', env=env)):
+        if has_image and with_image:
+            can_make_image(env, publish=not preview)
+        if not preview and json.loads(must("gh", "release", "list", "-R", repo, "--json", "tagName,isDraft", "--jq", f'[.[] | select(.tagName == "{tag}" and .isDraft)]', env=env)):
             must("gh", "release", "delete", tag, "-R", repo, "--yes", env=env)  # a draft that a failed run left
         must("git", "add", "-A", cwd=root)
         if must("git", "status", "--porcelain", cwd=root):
@@ -192,6 +199,11 @@ def here(repo, env, wanted, preview, with_image):
         notes = folder / "notes.md"
         notes.write_text(must(*script, "notes", version, "--files", "dist", *(["--image", picture[0], "--digest", picture[1]] if picture else []), cwd=root, env=env) + "\n", encoding="utf-8")
 
+        if preview:
+            print(notes.read_text(encoding="utf-8"))
+            step(f"{repo} {version} can be released. Nothing was published")
+            return
+
         merged = must("git", "rev-parse", "HEAD", cwd=root)
         if plan["commit"] == "true":
             step("pull request with the version")
@@ -212,8 +224,10 @@ def here(repo, env, wanted, preview, with_image):
             run("gh", "api", "-X", "DELETE", f"repos/{repo}/git/refs/heads/{branch}", env=env)
         if picture:
             step(f"publish {picture[0]}")
-            must("skopeo", "login", "ghcr.io", "--username", repo.split("/")[0], "--password-stdin", env=env, data=env["GH_TOKEN"])
-            do("skopeo", "copy", "--quiet", "--all", "--preserve-digests", f"oci-archive:{picture[2]}", f"docker://{picture[0]}", cwd=root, env=env)
+            try:
+                oci.push(picture[2], picture[0], repo.split("/")[0], env["GH_TOKEN"])
+            except oci.CannotRun as error:
+                raise Failed(str(error)) from error
         step(f"publish {tag}")
         # Everything is in the draft before the tag exists, so a failure up to here can simply be repeated.
         must("gh", "release", "create", tag, "-R", repo, "--draft", "--target", merged, "--title", f"{root.name} {version}", "--notes-file", str(notes),
@@ -243,16 +257,24 @@ def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--version", default="")
     p.add_argument("--preview", action="store_true")
+    p.add_argument("--build", action="store_true")
     p.add_argument("--no-image", action="store_true")
     p.add_argument("--self-test", action="store_true")
     a = p.parse_args()
     if a.self_test:
         return 0 if self_test() else 1
+    if a.build and not a.preview:
+        p.error("--build belongs to --preview; a release builds everything anyway")
     repo, env = login()
     if read(repo, env)[0]:
         on_github(repo, env, a.version.strip(), a.preview)
     else:
-        here(repo, env, a.version.strip(), a.preview, not a.no_image)
+        running = oci.MAC and shutil.which("limactl") and oci.state() == "Running"
+        try:
+            here(repo, env, a.version.strip(), a.preview, a.build, not a.no_image)
+        finally:
+            if oci.MAC and shutil.which("limactl") and not running:
+                oci.stop()  # only when this release started it
     return 0
 
 
