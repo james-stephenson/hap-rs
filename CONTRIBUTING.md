@@ -27,7 +27,7 @@ The check covers every commit that a pull request adds, so merging upstream comm
 <!-- begin base-template: change it there -->
 ## Issues
 
-The work is tracked in GitHub issues, written as [`docs/issues.md`](docs/issues.md) says. The pinned status issue holds the order. Check a draft before filing it and an issue before starting it: `python3 .github/check_issues.py --help`.
+The work is tracked in GitHub issues, written as [`docs/issues.md`](docs/issues.md) says. The pinned status issue holds the order, and the [status](docs/issues.md#issue-status) of each issue says whether someone works on it: whoever starts sets `In progress`. Check a draft before filing it and an issue before starting it: `python3 .github/check_issues.py --help`.
 
 ## Commits, branches and pull requests
 
@@ -36,7 +36,7 @@ The work is tracked in GitHub issues, written as [`docs/issues.md`](docs/issues.
 - Work happens on a branch named `type/kebab-case`, never on `main`. Pull requests are squash merged.
 - A pull request fills in Summary, Why, Changes, Testing, and Risk and rollback. It says `Closes #N`, or `Refs #N` when the issue stays open.
 - Run `git config core.hooksPath .githooks` once per clone, so that this is checked before a push. `.github/setup_repo.py --apply` does it too.
-- It is merged when its checks pass. A pull request that changes only documentation or checks needs no local tests.
+- **It is merged when its checks pass.** In a private repository GitHub does not start them, to save minutes. There, `python3 .github/check_pull_request.py NUMBER --merge` runs the same checks and merges what it checked. A change to code is tested first, and `--tested "..."` says with what. A change to documentation or checks alone needs no tests.
 
 ## Releases
 

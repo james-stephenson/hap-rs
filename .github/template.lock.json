@@ -20,6 +20,10 @@
       "from": "base-template",
       "sha256": "0935728e01903b55047b52a7a39281913f0dbe702db2784e32b4a3ce6af065de"
     },
+    ".github/check_pull_request.py": {
+      "from": "base-template",
+      "sha256": "5500aeca619a6e208e39337ac20a825057c8b7e0541ab179a85961985a20d74e"
+    },
     ".github/pull_request_template.md": {
       "from": "base-template",
       "sha256": "7a571deaa4a9129a191aeb340f03fdf3a101a43519a3879071539b969db458f8"
@@ -30,7 +34,7 @@
     },
     ".github/setup_repo.py": {
       "from": "base-template",
-      "sha256": "252733952850bf58c50043e139d92dcf64884011263a155d4457e5084174543c"
+      "sha256": "aef5443007716076c3428f2c4c84cf98900570724e5013192182b700fe757436"
     },
     ".github/template.py": {
       "from": "base-template",
@@ -38,7 +42,7 @@
     },
     ".github/workflows/conventional.yml": {
       "from": "base-template",
-      "sha256": "9b09a84fbd48443bd311cdb721e4756f189fa23870efba910f842cc26b115903"
+      "sha256": "f438817cf4ae6dc70053d47256275d91e26e43f0dbcdbc700c815c5d80418cff"
     },
     ".github/workflows/release.yml": {
       "from": "base-template",
@@ -50,7 +54,7 @@
     },
     "docs/issues.md": {
       "from": "base-template",
-      "sha256": "f24c69ed47cb0881c67e243ed2e4998bac853eb8629fc672df91553b2cd2be19"
+      "sha256": "52fb489d8e9bbe8d2a0f48c78e5cdd8ddda56fc75a5d8f3be6b040af822cea6c"
     },
     "docs/openapi.md": {
       "from": "base-template",
@@ -58,7 +62,7 @@
     },
     "docs/releases.md": {
       "from": "base-template",
-      "sha256": "2444d1a2d1944ae945ccd51c09619048b2103b63c7f3ee8880fbaee16b294ef7"
+      "sha256": "5209991d956e04dcf8cf19b271311b54e33ef5e7122145c09f64c596b0b47793"
     },
     "docs/templates.md": {
       "from": "base-template",
@@ -83,10 +87,10 @@
       "rust-template": "dad1d497f6486bb70715c471378d81ec2981fdcbddc7f763afe51e001850ba25"
     },
     "AGENTS.md": {
-      "base-template": "748fba7debf5e2d0bfa635fb3014da6f248fe63c0856d112b9b7d29de9d18d45"
+      "base-template": "711c75a843f4c530c7f7bde9265f048c8a9e9b94209b65edc4a4f6306dcf15cf"
     },
     "CONTRIBUTING.md": {
-      "base-template": "b5c362c62c27507fd01451b39c306b766a3826d8a07bf579f08e10484add7a1f",
+      "base-template": "aefafe29a7ec9d664242222006ee905b0c02db7f9450276233e591dac9ce773c",
       "rust-template": "553d8b630d476c6c59a067ad26863fa9f07f519251444cc0cd26da257dcdb298"
     }
   },
