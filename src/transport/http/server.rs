@@ -192,6 +192,15 @@ impl Service<Request<Body>> for Api {
         let event_emitter = self.event_emitter.clone();
 
         let fut = async move {
+            // A session lasts no longer than its pairing: a removed controller is refused at its next request.
+            if !open {
+                let controller = *controller_id.read().expect("reading controller_id");
+                if let Some(id) = controller {
+                    if storage.lock().await.load_pairing(&id).await.is_err() {
+                        return unverified_response();
+                    }
+                }
+            }
             match handler.take() {
                 Some(handler) => {
                     handler
@@ -301,14 +310,20 @@ impl Server {
                     shared_pair_setup.clone(),
                 );
 
+                let controller_id = encrypted_stream.controller_id.clone();
                 let listener_id = event_emitter
                     .lock()
                     .await
                     .add_listener(Box::new(move |event| {
                         let event_subscriptions_ = event_subscriptions.clone();
                         let stream_outgoing_ = stream_outgoing.clone();
+                        let controller = *controller_id.read().expect("reading controller_id");
                         async move {
                             match *event {
+                                // A removed controller is sent nothing more.
+                                Event::ControllerUnpaired { id } if controller == Some(id) => {
+                                    event_subscriptions_.lock().await.clear();
+                                }
                                 Event::CharacteristicValueChanged {
                                     aid,
                                     iid,

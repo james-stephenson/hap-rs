@@ -72,6 +72,8 @@ sha2 0.10, hkdf 0.12 and srp 0.6 belong together. Moving to the newest RustCrypt
 
 - **Requests are closed by default.** `Api::call` answers 470 to everything on an unverified connection except pair setup,
   pair verify and identify. A new route needs no check of its own; opening one is a deliberate change to that list.
+- **A session lasts no longer than its pairing.** Removing a pairing refuses that controller's next request and ends its
+  events.
 
 ## The accept loop
 
