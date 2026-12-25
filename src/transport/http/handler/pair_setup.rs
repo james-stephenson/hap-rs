@@ -80,9 +80,10 @@ impl TlvHandlerExt for PairSetup {
 
             debug!("received body: {:?}", &body_bytes[..]);
 
-            let mut decoded = tlv::decode(&body_bytes[..]);
+            let mut decoded = tlv::decode(&body_bytes[..])
+                .map_err(|e| tlv::ErrorContainer::new(StepNumber::Unknown as u8, e))?;
             match decoded.get(&(Type::State as u8)) {
-                Some(method) => match method[0] {
+                Some(method) => match method.first().copied().unwrap_or_default() {
                     x if x == StepNumber::SrpStartRequest as u8 => Ok(Step::Start),
                     x if x == StepNumber::SrpVerifyRequest as u8 => {
                         let a_pub = decoded.remove(&(Type::PublicKey as u8)).ok_or(
@@ -283,8 +284,9 @@ async fn handle_exchange(
         Some(ref mut session) => match session.shared_secret {
             None => Err(tlv::Error::Unknown),
             Some(ref shared_secret) => {
-                let encrypted_data = Vec::from(&data[..data.len() - 16]);
-                let auth_tag = Vec::from(&data[data.len() - 16..]);
+                let (encrypted_data, auth_tag) =
+                    data.split_last_chunk::<16>().ok_or(tlv::Error::Unknown)?;
+                let encrypted_data = encrypted_data.to_vec();
 
                 let encryption_key = hkdf_extract_and_expand(
                     b"Pair-Setup-Encrypt-Salt",
@@ -304,23 +306,25 @@ async fn handle_exchange(
                     GenericArray::from_slice(&nonce).as_0_14(),
                     &[],
                     &mut decrypted_data,
-                    GenericArray::from_slice(&auth_tag).as_0_14(),
+                    GenericArray::from_slice(auth_tag).as_0_14(),
                 )?;
 
-                let sub_tlv = tlv::decode(&decrypted_data);
+                let sub_tlv = tlv::decode(&decrypted_data)?;
                 let device_pairing_id = sub_tlv
                     .get(&(Type::Identifier as u8))
                     .ok_or(tlv::Error::Unknown)?;
-                let (pub_key, _) = sub_tlv
+                let pub_key: [u8; 32] = sub_tlv
                     .get(&(Type::PublicKey as u8))
                     .ok_or(tlv::Error::Unknown)?
-                    .as_chunks::<32>();
+                    .as_slice()
+                    .try_into()
+                    .map_err(|_| tlv::Error::Unknown)?;
                 let sig = sub_tlv
                     .get(&(Type::Signature as u8))
                     .ok_or(tlv::Error::Unknown)?
                     .as_slice();
 
-                let device_ltpk = ed25519_dalek::VerifyingKey::from_bytes(&pub_key[0])?;
+                let device_ltpk = ed25519_dalek::VerifyingKey::from_bytes(&pub_key)?;
                 let device_signature = ed25519_dalek::Signature::from_slice(&sig)?;
 
                 let device_x = hkdf_extract_and_expand(

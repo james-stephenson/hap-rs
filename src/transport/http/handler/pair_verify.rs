@@ -68,9 +68,10 @@ impl TlvHandlerExt for PairVerify {
 
             debug!("received body: {:?}", &body_bytes[..]);
 
-            let mut decoded = tlv::decode(&body_bytes[..]);
+            let mut decoded = tlv::decode(&body_bytes[..])
+                .map_err(|e| tlv::ErrorContainer::new(StepNumber::Unknown as u8, e))?;
             match decoded.get(&(Type::State as u8)) {
-                Some(method) => match method[0] {
+                Some(method) => match method.first().copied().unwrap_or_default() {
                     x if x == StepNumber::StartReq as u8 => {
                         let a_pub = decoded.remove(&(Type::PublicKey as u8)).ok_or(
                             tlv::ErrorContainer::new(
@@ -134,9 +135,10 @@ async fn handle_start(
 ) -> Result<tlv::Container, tlv::Error> {
     info!("pair verify M1: received verify start request");
 
-    let mut a_pub = [0; 32];
-    let bytes = &a_pub_bytes[..a_pub.len()]; // panics if not enough data
-    a_pub.copy_from_slice(bytes);
+    let a_pub: [u8; 32] = a_pub_bytes
+        .as_slice()
+        .try_into()
+        .map_err(|_| tlv::Error::Unknown)?;
     let a_pub = PublicKey::from(a_pub);
 
     let csprng = chacha20poly1305::aead::OsRng {};
@@ -207,8 +209,9 @@ async fn handle_finish(
     match handler.session {
         None => Err(tlv::Error::Unknown),
         Some(ref mut session) => {
-            let encrypted_data = Vec::from(&data[..data.len() - 16]);
-            let auth_tag = Vec::from(&data[data.len() - 16..]);
+            let (encrypted_data, auth_tag) =
+                data.split_last_chunk::<16>().ok_or(tlv::Error::Unknown)?;
+            let encrypted_data = encrypted_data.to_vec();
 
             let mut nonce = vec![0; 4];
             nonce.extend(b"PV-Msg03");
@@ -222,10 +225,10 @@ async fn handle_finish(
                 GenericArray::from_slice(&nonce).as_0_14(),
                 &[],
                 &mut decrypted_data,
-                GenericArray::from_slice(&auth_tag).as_0_14(),
+                GenericArray::from_slice(auth_tag).as_0_14(),
             )?;
 
-            let sub_tlv = tlv::decode(&decrypted_data);
+            let sub_tlv = tlv::decode(&decrypted_data)?;
             debug!("received sub-TLV: {:?}", &sub_tlv);
             let device_pairing_id = sub_tlv
                 .get(&(Type::Identifier as u8))

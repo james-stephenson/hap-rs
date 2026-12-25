@@ -44,34 +44,42 @@ pub fn encode(tlvs: Vec<(u8, Vec<u8>)>) -> Vec<u8> {
     vec
 }
 
-/// Decodes a slice of concatenated TLVs to a `HashMap<u8, Vec<u8>>` in the format `<Type, Value>`.
-pub fn decode(tlv: &[u8]) -> HashMap<u8, Vec<u8>> {
-    let mut hm = HashMap::new();
-    let mut buf: Vec<u8> = Vec::new();
-    let mut p = 0;
-    let mut pt = 0;
-    while p < tlv.len() {
-        let t = tlv[p];
-        let l = tlv[p + 1];
-        if l < 255 {
-            if t != pt && !buf.is_empty() {
-                hm.insert(t, buf.clone());
-                buf.clear();
-            }
-            buf.extend_from_slice(&tlv[p + 2..p + 2 + l as usize]);
-            hm.insert(t, buf.clone());
-            buf.clear();
-        } else {
-            buf.extend_from_slice(&tlv[p + 2..p + 2 + l as usize]);
+/// Decodes TLV8 data, joining the fragments of values longer than 255 bytes.
+///
+/// Fails with `Error::Unknown` when the data ends inside an item: it comes from the network.
+pub fn decode(tlv: &[u8]) -> Result<HashMap<u8, Vec<u8>>, Error> {
+    let mut items = HashMap::new();
+    let mut value: Vec<u8> = Vec::new();
+    let mut fragmented = None;
+    let mut rest = tlv;
+
+    while let [kind, length, tail @ ..] = rest {
+        let length = usize::from(*length);
+        if tail.len() < length {
+            return Err(Error::Unknown);
         }
-        pt = t;
-        p = p + 2 + l as usize;
+        let (part, next) = tail.split_at(length);
+        // A value of exactly 255 bytes, or a multiple, has no shorter last fragment: another type ends it.
+        if let Some(previous) = fragmented.filter(|previous| previous != kind) {
+            items.insert(previous, std::mem::take(&mut value));
+        }
+        value.extend_from_slice(part);
+        if length == 255 {
+            fragmented = Some(*kind);
+        } else {
+            fragmented = None;
+            items.insert(*kind, std::mem::take(&mut value));
+        }
+        rest = next;
     }
-    if !buf.is_empty() {
-        hm.insert(pt, buf.clone());
-        buf.clear();
+    if !rest.is_empty() {
+        return Err(Error::Unknown);
     }
-    hm
+    if let Some(kind) = fragmented {
+        items.insert(kind, value);
+    }
+
+    Ok(items)
 }
 
 /// `Encodable` is implemented by types that can be encoded to a to a `Vec<u8>` of concatenated
@@ -282,5 +290,39 @@ impl ErrorContainer {
 impl Encodable for ErrorContainer {
     fn encode(self) -> Vec<u8> {
         vec![Value::State(self.step), Value::Error(self.error)].encode()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::decode;
+
+    #[test]
+    fn truncated_data_is_an_error() {
+        for data in [
+            &[0x06][..],
+            &[0x06, 0x01],
+            &[0x03, 0xff, 0x00],
+            &[0x06, 0x01, 0x01, 0x00],
+        ] {
+            assert!(decode(data).is_err(), "{data:?}");
+        }
+    }
+
+    #[test]
+    fn a_full_fragment_followed_by_another_item_is_kept() {
+        for fragments in [1, 2] {
+            let mut data = Vec::new();
+            for _ in 0..fragments {
+                data.extend([0x03, 0xff]);
+                data.extend([7; 255]);
+            }
+            data.extend([0x06, 0x01, 0x03]);
+
+            let items = decode(&data).expect("well formed");
+
+            assert_eq!(items[&0x03].len(), 255 * fragments);
+            assert_eq!(items[&0x06], [0x03]);
+        }
     }
 }
