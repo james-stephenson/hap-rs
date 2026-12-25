@@ -1,7 +1,7 @@
 use libmdns::{Responder, Service};
 use log::debug;
 
-use crate::pointer;
+use crate::{config::announced_addresses, pointer};
 
 /// An mDNS Responder. Used to announce the Accessory's name and HAP TXT records to potential controllers.
 pub struct MdnsResponder {
@@ -17,7 +17,9 @@ impl MdnsResponder {
     /// It runs on a thread of its own. On the application's runtime its task could be dropped before the responder,
     /// and `libmdns` panics when it then tries to say goodbye.
     pub async fn new(config: pointer::Config) -> Self {
-        let responder = Responder::new_with_ip_list(Vec::new()).expect("creating mDNS responder");
+        let host = config.lock().await.host;
+        let responder = Responder::new_with_ip_list(announced_addresses(host))
+            .expect("creating mDNS responder");
 
         MdnsResponder {
             config,
