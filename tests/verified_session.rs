@@ -29,6 +29,8 @@ use x25519_dalek::{X25519_BASEPOINT_BYTES, x25519};
 
 const PAIRING_ID: &str = "a1b2c3d4-0000-4000-8000-000000000001";
 const CONTROLLER_KEY: [u8; 32] = [5; 32];
+const OTHER_ID: &str = "a1b2c3d4-0000-4000-8000-000000000002";
+const OTHER_KEY: [u8; 32] = [6; 32];
 
 /// The server runs on a runtime that is never dropped: dropping one while a server exists aborts the process (#32).
 fn runtime() -> &'static tokio::runtime::Runtime {
@@ -56,11 +58,11 @@ fn start_server(name: &str, paired: bool) -> TestServer {
         std::fs::create_dir_all(&dir).unwrap();
         let mut storage = FileStorage::new(&dir).await.unwrap();
         if paired {
-            let public_key = SigningKey::from_bytes(&CONTROLLER_KEY)
-                .verifying_key()
-                .to_bytes();
-            let pairing = Pairing::new(PAIRING_ID.parse().unwrap(), Permissions::Admin, public_key);
-            storage.save_pairing(&pairing).await.unwrap();
+            for (id, key) in [(PAIRING_ID, CONTROLLER_KEY), (OTHER_ID, OTHER_KEY)] {
+                let public_key = SigningKey::from_bytes(&key).verifying_key().to_bytes();
+                let pairing = Pairing::new(id.parse().unwrap(), Permissions::Admin, public_key);
+                storage.save_pairing(&pairing).await.unwrap();
+            }
         }
         let port = TcpListener::bind("127.0.0.1:0")
             .unwrap()
@@ -167,6 +169,10 @@ impl Conn {
     }
 
     fn verified(server: &TestServer) -> Conn {
+        Conn::verified_as(server, PAIRING_ID, CONTROLLER_KEY)
+    }
+
+    fn verified_as(server: &TestServer, id: &str, long_term_key: [u8; 32]) -> Conn {
         let mut conn = Conn::open(server);
         let secret = [7; 32];
         let public = x25519(secret, X25519_BASEPOINT_BYTES);
@@ -177,11 +183,11 @@ impl Conn {
             .unwrap();
         let shared = x25519(secret, accessory);
 
-        let message = [&public[..], PAIRING_ID.as_bytes(), &accessory[..]].concat();
-        let signature = SigningKey::from_bytes(&CONTROLLER_KEY)
+        let message = [&public[..], id.as_bytes(), &accessory[..]].concat();
+        let signature = SigningKey::from_bytes(&long_term_key)
             .sign(&message)
             .to_bytes();
-        let inner = tlv(&[(1, PAIRING_ID.as_bytes()), (10, &signature)]);
+        let inner = tlv(&[(1, id.as_bytes()), (10, &signature)]);
         let key = hkdf(
             b"Pair-Verify-Encrypt-Salt",
             &shared,
@@ -398,4 +404,38 @@ fn pair_setup_and_identify_answer_as_before() {
 
     let paired = start_server("paired", true);
     assert_eq!(Conn::open(&paired).request("POST", "/identify", b"").0, 400);
+}
+
+fn remove_pairing(conn: &mut Conn, id: &str) {
+    let body = tlv(&[(6, &[1]), (0, &[4]), (1, id.as_bytes())]);
+    let (status, response) = conn.request("POST", "/pairings", &body);
+    assert_eq!((status, tlv_value(&response, 7)), (200, None));
+}
+
+#[test]
+fn a_removed_pairing_loses_its_open_sessions() {
+    let server = start_server("removed", true);
+    let mut admin = Conn::verified(&server);
+    let mut other = Conn::verified_as(&server, OTHER_ID, OTHER_KEY);
+    let (status, _) = other.request("PUT", "/characteristics", &write_body(&server, "ev", true));
+    assert_eq!(status, 204);
+
+    remove_pairing(&mut admin, OTHER_ID);
+
+    assert_eq!(other.request("GET", "/accessories", b"").0, 470);
+    let write = write_body(&server, "value", true);
+    assert_eq!(other.request("PUT", "/characteristics", &write).0, 470);
+    assert_eq!(server.writes.load(Ordering::SeqCst), 0);
+
+    // The controller that remains still works, and the removed one hears nothing of it.
+    assert_eq!(admin.request("PUT", "/characteristics", &write).0, 204);
+    other
+        .stream
+        .set_read_timeout(Some(Duration::from_secs(1)))
+        .unwrap();
+    assert!(!other.receive(), "a removed controller received an event");
+
+    // Removing its own pairing is still answered, and ends that session too.
+    remove_pairing(&mut admin, PAIRING_ID);
+    assert_eq!(admin.request("GET", "/accessories", b"").0, 470);
 }
