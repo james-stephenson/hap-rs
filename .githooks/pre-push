@@ -1,7 +1,7 @@
 #!/bin/sh
 # Before a push: the branch name and every commit being pushed must follow the convention (see CONTRIBUTING.md).
 # Commits already on the remote are not rechecked, so history from before the convention never blocks a push.
-# A version tag is made by the Release workflow only (docs/releases.md).
+# A version tag is made by a release only (docs/releases.md).
 # This file belongs to base-template; change it there (docs/templates.md).
 types='build|chore|ci|docs|feat|fix|perf|refactor|revert|style|test'
 hooks=$(dirname "$0")
@@ -11,7 +11,7 @@ trap 'rm -f "$message"' EXIT
 while read -r lref lsha rref rsha; do
   case "$rref" in
     refs/tags/v[0-9]*)
-      echo "pre-push: '${rref#refs/tags/}' is a version tag; only the Release workflow makes or changes one (docs/releases.md)" >&2
+      echo "pre-push: '${rref#refs/tags/}' is a version tag; only .github/make_release.py makes one (docs/releases.md)" >&2
       exit 1
       ;;
   esac

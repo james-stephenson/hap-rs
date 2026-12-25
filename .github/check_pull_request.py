@@ -48,9 +48,11 @@ def must(*args, **more):
     return got.stdout.strip()
 
 
-def login():
-    """The repository that `origin` names, and an environment with the login of its owner."""
-    found = re.search(r"[:/]([^/:]+)/([^/]+?)(?:\.git)?$", must("git", "-C", str(ROOT), "remote", "get-url", "origin"))
+def login(repo=None):
+    """The repository that `origin` names, or the given one, and an environment with the login of its owner."""
+    found = re.search(r"[:/]([^/:]+)/([^/]+?)(?:\.git)?$", f"/{repo}" if repo else must("git", "-C", str(ROOT), "remote", "get-url", "origin"))
+    if not found:
+        raise CannotRun("this is not a repository on GitHub; name one as OWNER/NAME")
     env = dict(os.environ)
     if not env.get("GH_TOKEN"):
         env["GH_TOKEN"] = must("gh", "auth", "token", "--user", found.group(1))
@@ -74,8 +76,8 @@ def lint(root, base, title, env):
     return out
 
 
-def check(number, merge, tested):
-    repo, env = login()
+def check(number, merge, tested, repo=None):
+    repo, env = login(repo)
     pull = json.loads(must("gh", "api", f"repos/{repo}/pulls/{number}", env=env))
     head, title, body, branch = pull["head"]["sha"], pull["title"], pull["body"] or "", pull["head"]["ref"]
     if pull["state"] != "open":

@@ -25,6 +25,6 @@ For a repository that serves an HTTP API. This file belongs to base-template; ch
 | --- | --- |
 | The version of OpenAPI, unique operationIds, summaries and answers | `conventional`, on every pull request |
 | A change that breaks a client has `!` in the title. [oasdiff](https://github.com/oasdiff/oasdiff) compares the contract with `main`: a removed call or field, a new required one, another type | `conventional`, on every pull request |
-| The contract is attached to the release, as `NAME-VERSION.openapi.json` | The Release workflow |
+| The contract is attached to the release, as `NAME-VERSION.openapi.json` | The release |
 
 To check before a push: `python3 .github/check_api.py`, and with `oasdiff` installed also `--base origin/main --title "..."`.

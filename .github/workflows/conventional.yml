@@ -27,7 +27,7 @@ concurrency:
 jobs:
   conventional:
     # In a private repository each run costs minutes. The variable AUTOMATIC_CHECKS=false stops the runs that start by
-    # themselves, and a release still starts this one (docs/releases.md, "Minutes").
+    # themselves, and a release still starts this one (docs/releases.md, "The switch").
     if: github.event_name == 'workflow_dispatch' || vars.AUTOMATIC_CHECKS != 'false'
     runs-on: ubuntu-latest
     timeout-minutes: 5
