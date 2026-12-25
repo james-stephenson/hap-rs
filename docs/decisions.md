@@ -92,6 +92,12 @@ sha2 0.10, hkdf 0.12 and srp 0.6 belong together. Moving to the newest RustCrypt
 
 ## Upstream
 
+- **Security advisories stay in this repository for now** (the owner, 2026-12-24). Leave them as drafts: do not publish
+  one or ask for a CVE, including after a release holds the fix. They name the crate `hap`, so a published advisory
+  could reach the public advisory database and apply to upstream's crate. Send nothing upstream: no issue, pull
+  request or report. How to get the fixes upstream is to be decided later. This overrides, for now, the line in
+  [issues.md](issues.md) about a report becoming public on release.
+
 Checked on 2026-12-23: `ewilken/hap-rs` `main` ended at `acf45bd` (April 2023), which this fork already contains.
 Bring later changes in as conventional commits (cherry-pick and reword), since a merge of unconventional commits
 fails the check.
