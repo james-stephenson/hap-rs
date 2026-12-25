@@ -10,6 +10,6 @@ Read "This repository" in [CONTRIBUTING.md](CONTRIBUTING.md) first: this is a pu
 5. Work in your own clone or worktree when another session uses this one.
 6. File a fault that you find along the way as its own issue. File a question for the owner as a `decision`.
 7. A file that belongs to a template is changed in the template, not here; [docs/templates.md](docs/templates.md) says how.
-8. Never change the version or make a version tag. Mark a breaking change with `!` in the title of the pull request; [docs/releases.md](docs/releases.md#version) says what counts as one.
+8. Never change the version or make a version tag; a release does both, with `python3 .github/make_release.py`, when the owner asks for one. Never change the switch in `run_on.py` without the owner. Mark a breaking change with `!` in the title of the pull request; [docs/releases.md](docs/releases.md#version) says what counts as one.
 9. Edit the status issue in place after reading it again. Never write back a saved copy.
 <!-- end base-template -->

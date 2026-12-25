@@ -11,7 +11,7 @@
   release.py verify VERSION DIR                    DIR has an archive for every one of them
   release.py --self-test
 
-.github/workflows/release.yml runs these. This file belongs to base-template; change it there (docs/templates.md).
+.github/make_release.py and .github/workflows/release.yml run these. This file belongs to base-template; change it there (docs/templates.md).
 Exit code: 0 when it worked, 1 when a check found a problem, 2 when a release is not possible, with the reason.
 """
 import argparse
@@ -187,7 +187,7 @@ def check_versions(old, new, branch):
     if branch.startswith("release/v"):
         return [] if branch == f"release/v{new}" else [f"the branch is {branch}, but the version in the code is {new}"]
     if old and old != new:
-        return [f"the version changed from {old} to {new}. Only the Release workflow changes it (docs/releases.md)"]
+        return [f"the version changed from {old} to {new}. Only a release changes it (docs/releases.md)"]
     return []
 
 
