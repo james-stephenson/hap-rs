@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+Tested with an iPhone 15 Pro on iOS 27.2.1: pairing, control, and reconnecting after a restart. It fixes defects in
+pairing, sessions, input handling and discovery, so upgrade from any earlier version. Cameras are not supported yet, and
+the public interface can still change.
+
+To upgrade: a paired accessory no longer starts pair setup again, setting a value outside a characteristic's limits is
+now an error, and the examples keep their state in `data/<example name>`.
+
 ## 0.1.0-pre.17 (2026-12-24)
 
 ### Breaking changes
