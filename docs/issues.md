@@ -249,6 +249,14 @@ The pinned issue `Status: the order of work` is the plan, written for a person w
 - **Needs you.** It comes before the plan. **Decisions** lists every open `decision` with the recommendation and with what happens without an answer, each in one line; the owner answers with a comment on the issue. A decision that was answered but is not recorded yet says **Answered**, and a closed one is removed. **To do** is what only the owner can do, and what waits for it. A part with nothing in it says "None".
 - **Nothing else.** How to work is in this file and in `CONTRIBUTING.md`.
 
+**Add an item with the command, and not by hand.** It writes the line in the right form, refuses what does not belong there, and reads the plan again right before it writes, so that nothing of another session is lost:
+
+```sh
+python3 .github/check_issues.py --add 41 --before 27
+python3 .github/check_issues.py --add 41 --after 27 --note "Waits for the new phone."
+python3 .github/check_issues.py --add 41 --under "Phase 6"   # at the end of that list
+```
+
 Whoever starts an item marks it, and whoever merges it ticks it. Ticked items stay until their phase is done. The checker reports a box that disagrees with its issue, a title that is written out and an open issue that is missing. Someone who reads the text and not the page, such as an agent, gets the plan with its titles from `python3 .github/check_issues.py --plan`. Every pull request shows that report as a warning, which blocks nothing: bring the plan up to date when you see it.
 
 ### Decisions

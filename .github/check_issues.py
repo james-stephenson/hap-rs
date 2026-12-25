@@ -7,6 +7,8 @@
   check_issues.py --template TYPE                           print an empty body
   check_issues.py --pull-request                            the issues named by the description in $BODY, and a
                                                             warning when the status issue is out of date
+  check_issues.py --add N --before M [--note TEXT]          put an open issue in the plan, in the right form; or
+                                                            --after M, or --under HEADING for the end of a list
   check_issues.py --plan                                    print the plan of the status issue, with the titles
   check_issues.py --self-test
 
@@ -252,6 +254,76 @@ def with_titles(body, issues):
     return re.sub(r"^(\s*- (?:\[[ xX]\] )?(?:\*\*)?)#(\d+)\b", add, body.replace("\r\n", "\n"), flags=re.M)
 
 
+def item(n, issue, note=""):
+    """The line of an issue in the plan, with its note below it."""
+    severity = [s for s in SEVERITIES if s in issue["labels"]]
+    return [f"- [ ] #{n}" + (f" ({severity[0]})" if severity else "")] + ([f"  - {note}"] if note else [])
+
+
+def add_item(body, n, issues, before=None, after=None, under=None, note=""):
+    """The body of the status issue with one more item. Raises ValueError with the reason when it does not belong there."""
+    issue = issues.get(n)
+    if issue is None:
+        raise ValueError(f"#{n} is not an issue of this repository")
+    if issue["state"] != "OPEN" or "status" in issue["labels"]:
+        raise ValueError(f"#{n} is {'the status issue' if 'status' in issue['labels'] else 'closed'}, so it is not put in the plan")
+    if "decision" in issue["labels"]:
+        raise ValueError(f"#{n} is a decision. Write it under `### Decisions`, with **Recommended:** and **If you do not answer:**")
+    if note and note.strip().lower().startswith(issue["title"].lower()[:20]):
+        raise ValueError("the note repeats the title, which GitHub shows already")
+    lines = body.replace("\r\n", "\n").split("\n")
+    place = {}
+    for at, line in enumerate(lines):
+        box = re.match(r"- \[[ xX]\] (?:\*\*)?#(\d+)\b", line)
+        if box:
+            place.setdefault(int(box.group(1)), at)
+    if n in place:
+        raise ValueError(f"#{n} is in the plan already, on line {place[n] + 1}")
+
+    def end(at):  # the line after an item and its notes
+        at += 1
+        while at < len(lines) and re.match(r"\s+\S", lines[at]):
+            at += 1
+        return at
+    if under is not None:
+        heads = [at for at, x in enumerate(lines) if (h := re.match(r"(?:#{2,3} |<details><summary>)(.*?)(?:</summary>)?$", x)) and h.group(1).lower().startswith(under.lower())]
+        if len(heads) != 1:
+            raise ValueError(f"{len(heads)} headings start with `{under}`; name one of them")
+        stop = next((at for at in range(heads[0] + 1, len(lines)) if re.match(r"#{2,3} |</?details>", lines[at])), len(lines))
+        items = [at for at in place.values() if heads[0] < at < stop]
+        at = end(max(items)) if items else heads[0] + 1
+        new = item(n, issue, note)
+        if not items and lines[heads[0]].startswith("<details>"):
+            new = ["", *new]  # Markdown inside of <details> starts after an empty line
+    else:
+        other = before if before is not None else after
+        if other not in place:
+            raise ValueError(f"#{other} is not in the plan")
+        at, new = (place[other] if before is not None else end(place[other])), item(n, issue, note)
+    return "\n".join(lines[:at] + new + lines[at:])
+
+
+def add_to_plan(n, note, **where):
+    """Put an issue in the plan. The body is read again right before it is written, so that a change by someone else stays."""
+    issues = all_issues()
+    found = gh_json("issue", "list", "--state", "open", "--label", "status", "--json", "number")
+    if len(found) != 1:
+        raise ValueError(f"expected one open issue with the label `status`, found {len(found)}")
+    number = str(found[0]["number"])
+    for _ in range(3):
+        now = gh_json("issue", "view", number, "--json", "body,updatedAt")
+        body = add_item(now["body"], n, issues, note=note, **where)
+        if gh_json("issue", "view", number, "--json", "updatedAt")["updatedAt"] != now["updatedAt"]:
+            continue
+        gh("issue", "edit", number, "--body-file", "-", data=body)
+        if f"#{n}" not in gh_json("issue", "view", number, "--json", "body")["body"]:
+            raise RuntimeError(f"#{number} does not have #{n} after writing; somebody wrote at the same time, so try again")
+        print("\n".join(x for x in with_titles("\n".join(item(n, issues[n], note)), issues).split("\n")))
+        print(f"added to #{number}")
+        return
+    raise RuntimeError(f"#{number} keeps changing; try again")
+
+
 def check_needs_you(parts, live):
     """The section for the owner: before the plan, with every open decision and nothing that is settled."""
     names = [n for n, _ in parts]
@@ -306,6 +378,10 @@ def all_issues():
 
 
 def gh_json(*args):
+    return json.loads(gh(*args))
+
+
+def gh(*args, data=None):
     """Run gh on the repository that `origin` names: in a fork, gh would otherwise use the upstream repository.
 
     When several accounts are signed in, the owner's is used for this process only; the active one does not change.
@@ -320,10 +396,10 @@ def gh_json(*args):
         got = subprocess.run(["gh", "auth", "token", "--user", owner], capture_output=True, text=True)
         if got.returncode == 0 and got.stdout.strip():
             env["GH_TOKEN"] = got.stdout.strip()
-    got = subprocess.run(["gh", *args, "-R", f"{owner}/{name}"], capture_output=True, text=True, env=env)
+    got = subprocess.run(["gh", *args, "-R", f"{owner}/{name}"], input=data, capture_output=True, text=True, env=env)
     if got.returncode:
         raise RuntimeError(got.stderr.strip() or "gh failed")
-    return json.loads(got.stdout)
+    return got.stdout
 
 
 def self_test(required):
@@ -460,6 +536,29 @@ def self_test(required):
         if not (got == [] if expect is None else len(got) == 1 and expect in got[0]):
             failed += 1
             print(f"FAIL {name}: {got}")
+    more = {**known, 6: {"title": "It is slow", "state": "OPEN", "labels": ["bug", "P2"], "milestone": "Phase 1: a"},
+            7: {"title": "Nicer", "state": "OPEN", "labels": ["feature"], "milestone": "Phase 2: b"}}
+    adds = [
+        ("before another", dict(n=6, before=2), "- [x] #1 (P1)\n- [ ] #6 (P2)\n- [ ] **#2**"),
+        ("after one with a note", dict(n=6, after=2), "  - Needs o/r#7.\n- [ ] #6 (P2)\n\n## Later"),
+        ("at the end of a folded list", dict(n=7, under="Phase 2"), "- [ ] #4\n- [ ] #7\n\n</details>"),
+        ("at the end of a group, with a note", dict(n=7, under="First", note="Waits for #6."), "- [ ] #7\n  - Waits for #6.\n\n## Later"),
+        ("one that is there", dict(n=3, before=2), "in the plan already"),
+        ("a closed one", dict(n=1, before=2), "is closed"),
+        ("a decision", dict(n=5, before=2), "is a decision"),
+        ("one that does not exist", dict(n=99, before=2), "not an issue"),
+        ("next to one that is not there", dict(n=6, before=88), "#88 is not in the plan"),
+        ("under no heading", dict(n=6, under="Nowhere"), "0 headings"),
+        ("a note that is the title", dict(n=7, before=2, note="Nicer"), "repeats the title"),
+    ]
+    for name, how, expect in adds:
+        try:
+            got = add_item(plan, issues=more, **how)
+        except ValueError as error:
+            got = str(error)
+        if expect not in got:
+            failed += 1
+            print(f"FAIL add {name}: {got}")
     filled = with_titles(plan, known)
     if "- [ ] **#2 Add it**, in progress" not in filled or "- [ ] #5 Should it?" not in filled or "**Working on:** #2\n" not in filled:
         failed += 1
@@ -468,7 +567,7 @@ def self_test(required):
     if plan_warning(7, []) is not None or "\n" in warning or not warning.endswith("%0A- #1 is closed, 100%25 done%0A- #2 is open"):
         failed += 1
         print(f"FAIL the warning about the plan: {warning}")
-    total = len(cases) + len(texts) + len(gates) + len(boards) + 8
+    total = len(cases) + len(texts) + len(gates) + len(boards) + len(adds) + 8
     print(f"{total - failed} of {total} passed")
     return failed == 0
 
@@ -483,6 +582,12 @@ def main():
     p.add_argument("--self-test", action="store_true")
     p.add_argument("--pull-request", action="store_true")
     p.add_argument("--plan", action="store_true")
+    p.add_argument("--add", type=int, metavar="N")
+    where = p.add_mutually_exclusive_group()
+    where.add_argument("--before", type=int, metavar="M")
+    where.add_argument("--after", type=int, metavar="M")
+    where.add_argument("--under", metavar="HEADING")
+    p.add_argument("--note", default="")
     a = p.parse_args()
     required = required_sections()
     if a.self_test:
@@ -491,6 +596,11 @@ def main():
         ok = check_pull_request(os.environ.get("BODY"), required)
         warn_about_plan()
         return 0 if ok else 1
+    if a.add:
+        if a.before is None and a.after is None and a.under is None:
+            p.error("say where: --before M, --after M or --under HEADING")
+        add_to_plan(a.add, a.note.strip(), before=a.before, after=a.after, under=a.under)
+        return 0
     if a.plan:
         for i in gh_json("issue", "list", "--state", "open", "--label", "status", "--json", "body"):
             print(with_titles(i["body"], all_issues()))
