@@ -45,7 +45,7 @@ python3 .github/setup_repo.py --apply
 
 ## When a repository has to differ
 
-- What a repository adds goes in the scripts that the workflows call when they exist: `scripts/check-pull-request.sh`, `scripts/release-version.sh`, `scripts/release-files.sh` and `scripts/release-targets.txt`.
+- What a repository adds goes in the scripts that the workflows call when they exist: `scripts/check-pull-request.sh`, `scripts/release-version.sh`, `scripts/release-files.sh`, `scripts/release-targets.txt`, `scripts/release-image.sh` and `scripts/check-image.sh`.
 - A file that really has to be another one is named with the reason, and is then left alone by `check` and `update`:
 
   ```toml
