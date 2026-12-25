@@ -114,6 +114,9 @@ sha2 0.10, hkdf 0.12 and srp 0.6 belong together. Moving to the newest RustCrypt
 
 ## Upstream
 
+- **Upstream's open issues and pull requests are decided on after the cameras phase** (the owner, 2026-12-25, #113).
+  Reading upstream is fine. Name its items in plain numbers or code spans, so that nothing shows up there.
+
 - **Security advisories stay in this repository for now** (the owner, 2026-12-24). Leave them as drafts: do not publish
   one or ask for a CVE, including after a release holds the fix. They name the crate `hap`, so a published advisory
   could reach the public advisory database and apply to upstream's crate. Send nothing upstream: no issue, pull
