@@ -1,9 +1,9 @@
 # HAP (HomeKit Accessory Protocol)
 
-[![CI](https://github.com/ewilken/hap-rs/workflows/CI/badge.svg)](https://github.com/ewilken/hap-rs/actions?query=workflow%3ACI)
-[![crates.io](https://img.shields.io/crates/v/hap.svg)](https://crates.io/crates/hap)
-[![docs.rs](https://docs.rs/hap/badge.svg)](https://docs.rs/hap)
-[![license: MIT/Apache-2.0](https://img.shields.io/badge/license-MIT%2FApache--2.0-blue.svg)](https://github.com/ewilken/hap-rs)
+[![license: MIT/Apache-2.0](https://img.shields.io/badge/license-MIT%2FApache--2.0-blue.svg)](https://github.com/james-stephenson/hap-rs)
+
+A fork of [ewilken/hap-rs](https://github.com/ewilken/hap-rs), kept current with Apple's HomeKit definitions. It is not
+published to crates.io.
 
 Rust implementation of the Apple HomeKit Accessory Protocol (HAP).
 
@@ -41,7 +41,7 @@ Ceiling Fan Accessory
 
 This crate provides a pre-built accessory for every service predefined by Apple in the HomeKit Accessory Simulator as well as others like Television. Custom characteristics and services can be created, assembled and used alongside the predefined ones.
 
-For a full list of the predefined characteristics, services and accessories, see the [docs](https://docs.rs/hap/) or [Apple's official specification](https://developer.apple.com/homekit/).
+For a full list of the predefined characteristics, services and accessories, run `cargo doc --open` or see [Apple's official specification](https://developer.apple.com/homekit/).
 
 ## Usage Examples
 

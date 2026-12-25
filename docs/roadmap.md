@@ -80,7 +80,7 @@ Found by reading the code; write a test that shows each one before fixing it.
 
 | ID | Item | Status | Issue |
 | --- | --- | --- | --- |
-| H1 | Point `Cargo.toml` and the README badges at this fork instead of upstream | Planned | [#17](https://github.com/james-stephenson/hap-rs/issues/17) |
+| H1 | Point `Cargo.toml` and the README badges at this fork instead of upstream | Done | [#17](https://github.com/james-stephenson/hap-rs/issues/17) |
 | H2 | Commit `Cargo.lock`, so builds and examples are reproducible | Planned | [#18](https://github.com/james-stephenson/hap-rs/issues/18) |
 | H3 | Clear the clippy backlog (1,125 warnings on 2026-12-23, mostly in generated code), then check clippy in CI | Planned | [#19](https://github.com/james-stephenson/hap-rs/issues/19) |
 | H4 | Protect `main` with the CI checks and make releases immutable | Done | [#20](https://github.com/james-stephenson/hap-rs/issues/20) |
