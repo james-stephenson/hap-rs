@@ -10,8 +10,9 @@ This file describes `main` as it is once the change carrying this version is mer
 Apple's current definitions, current stable Rust, and a small CI that can be trusted. The repository is a fork of
 `ewilken/hap-rs`.
 
-**Where it stands.** The foundation, the current HomeKit definitions (metadata 889) and the known defects are done. It
-has not been paired with a real Apple device since pair setup moved to srp 0.6, which is what comes next (P1).
+**Where it stands.** The foundation, the current HomeKit definitions (metadata 889) and the known defects are done. An
+iPhone 15 Pro on iOS 27.2.1 paired with the `lightbulb` example, controlled it and reconnected after a restart
+(2026-12-25, [#13](https://github.com/james-stephenson/hap-rs/issues/13)). Camera characteristics are untried.
 
 **Next action:** the item marked in progress in the pinned [status issue](https://github.com/james-stephenson/hap-rs/issues/37),
 which holds the order of all work.
@@ -24,7 +25,7 @@ Read an issue and make it ready, as [issues.md](issues.md) says, before starting
 | 1 | Foundation: dependencies, CI and conventions | A clean tree with checks on every pull request | Done |
 | 2 | Current HomeKit definitions | Accessories are built from Apple's metadata 889 | Done |
 | 3 | Defects | Only paired controllers can reach accessories, and bad input cannot crash the server | Done |
-| 4 | Proof on real devices | Pairing and control are verified with Apple hardware | Next |
+| 4 | Proof on real devices | Pairing and control are verified with Apple hardware | In progress |
 | 5 | Newer protocol stack | The newest crypto crates and hyper 1.x | Planned, partly blocked |
 | 6 | Housekeeping | The repository describes this fork, with less noise | Planned |
 
@@ -65,7 +66,7 @@ Found by reading the code; write a test that shows each one before fixing it.
 
 | ID | Item | Status | Issue |
 | --- | --- | --- | --- |
-| P1 | Pair an iPhone or HomePod with the `lightbulb` example and control it | Planned | [#13](https://github.com/james-stephenson/hap-rs/issues/13) |
+| P1 | Pair an iPhone or HomePod with the `lightbulb` example and control it | Done | [#13](https://github.com/james-stephenson/hap-rs/issues/13) |
 | P2 | Exercise a camera characteristic, if a camera accessory is wanted: four changed from `bool` to `u8` | Planned | [#14](https://github.com/james-stephenson/hap-rs/issues/14) |
 
 ## Phase 5: newer protocol stack
