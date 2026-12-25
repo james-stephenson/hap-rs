@@ -103,6 +103,15 @@ What matters to someone who uses this, in a few sentences. Say what they have to
 - Text that is worth more than a title goes under `## Unreleased` in the pull request that makes the change. The release moves it to the top of its section. The section may be missing when there is nothing to add.
 - The release adds how to install, from `docs/install.md` when there is one, the files with their checksums, and a link to every change since the release before.
 
+## Minutes
+
+A public repository has Actions for free. A private one has a number of minutes each month, and a job counts at least one.
+
+- **In a private repository, nothing starts by itself.** The variable `AUTOMATIC_CHECKS` is `false`, which `setup_repo.py` sets, and a job that is skipped costs nothing. Pull requests are checked with `.github/check_pull_request.py` instead.
+- **A release costs minutes only when someone starts it.** It starts the checks for its own pull request, whatever the variable says.
+- Actions has to be on for this, under Settings, Actions. When it is off, there are no releases.
+- Dependencies are then not looked at every week. Run the check for them by hand from time to time.
+
 ## Published releases do not change
 
 Immutable releases are on in every repository: after publishing, GitHub refuses a change to the tag and the files.

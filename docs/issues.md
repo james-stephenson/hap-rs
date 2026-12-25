@@ -133,7 +133,7 @@ Rules for the whole body:
 1. **Filed** with a type label and a milestone (`Backlog` when no phase fits). It has `needs-detail` unless it is ready.
 2. **Ready** when section 6 is met. `needs-detail` is removed.
 3. **Ordered** by adding it to the pinned status issue, see below.
-4. **Started** only if it is ready, not blocked, and next in order. A comment names the branch, so two sessions do not take the same issue.
+4. **Started** only if it is ready, not blocked, next in order, and not `In progress` already. Whoever starts sets the status `In progress`, see below, and names the branch in a comment, so two sessions do not take the same issue.
 5. **Closed** in one of these ways:
 
 | Outcome | How |
@@ -144,6 +144,54 @@ Rules for the whole body:
 | Decision is made | The pull request that records it in `docs/decisions.md` says `Closes #N`. Nothing else closes it, see below |
 | Will not be done, is not a fault, or is replaced | Closed as not planned, with a comment that gives the reason or the replacing number |
 | Same as another | Closed as a duplicate of that number |
+
+### Issue status
+
+Every issue has a **status** of GitHub's own, next to open and closed. It shows in the list of issues what is accepted, what is being built and what waits for a review. **Whoever works on an issue keeps it true, and that includes an agent.** It is not a label, and it is not the status issue below.
+
+| Status | Means | Who sets it, and when |
+| --- | --- | --- |
+| `Backlog` | Filed, and not accepted yet | GitHub, on a new issue and on one that is opened again |
+| `Todo` | Accepted, and not started | You, when the owner accepts it, or when work stops and the issue stays open |
+| `In progress` | Being built now | **You, before the first change** |
+| `In review` | A pull request is ready | GitHub, when a pull request that is not a draft says `Closes #N`. **You, when it says `Refs #N`** |
+| `Done` | Finished | GitHub, when the pull request is merged or the issue is closed as completed |
+| `Not planned`, `Duplicate` | Closed for that reason | GitHub, from the way it was closed |
+
+`Draft` exists as well, and is not used.
+
+**Set it** with the exact name, capitals included:
+
+```sh
+gh api -X PATCH repos/OWNER/NAME/issues/N -f status="In progress" --jq .status.name
+```
+
+It prints the new status. `gh issue edit` cannot do this, and `gh issue view` does not show it. A repository may have a script that does it together with the status issue; its `CONTRIBUTING.md` says so.
+
+**Read it**, for one issue and for all that are open:
+
+```sh
+gh api repos/OWNER/NAME/issues/N --jq .status.name
+gh api "repos/OWNER/NAME/issues?state=open&per_page=100" --paginate \
+    --jq '.[] | select(.pull_request | not) | "\(.status.name)  #\(.number) \(.title)"'
+```
+
+In the search, `category:started` finds what is in progress or in review, and `category:planned` what is `Todo`.
+
+What to do, step by step:
+
+1. **Start:** set `In progress`, and mark the item in the status issue.
+2. **Open the pull request** with `Closes #N`, and look that the issue is `In review`. A draft leaves it `In progress`.
+3. **Merge:** look that it is `Done`. With `Refs #N` the issue stays open: set `Todo`, or `In progress` when you go on.
+4. **Stop** without finishing: set `Todo`, and say why in a comment. An issue is never `In progress` while nobody builds it.
+
+What to watch for:
+
+- **An open status opens a closed issue again**, and `Done` closes an open one. So read the status before you set one, and let GitHub set the closed ones.
+- A pull request that is closed without a merge puts the status back to what it was before.
+- An issue that is opened again is `Backlog`, whatever it was before.
+- A change of the scope or the milestone gets a comment that says what changed and why.
+- The feature is a preview of GitHub and can change. When a command here fails, say so in an issue in base-template, and do not make a label for it.
 
 ### The status issue
 

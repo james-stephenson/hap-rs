@@ -106,6 +106,19 @@ def setup(repo):
     if any(rights.get(k) != v for k, v in WORKFLOW.items()):
         repo.fix("the token of a workflow can only read by default, and a workflow can open a pull request", "/actions/permissions/workflow", "PUT", WORKFLOW)
 
+    # Only a private repository pays for minutes. Its checks run with check_pull_request.py, and in a release.
+    wanted = None if public else "false"
+    have = (repo.call("/actions/variables/AUTOMATIC_CHECKS", missing_ok=True) or {}).get("value")
+    if have != wanted and not (public and have != "false"):
+        if public:
+            repo.fix("checks start by themselves", "/actions/variables/AUTOMATIC_CHECKS", "DELETE", None)
+        elif have is None:
+            repo.fix("checks do not start by themselves", "/actions/variables", "POST", {"name": "AUTOMATIC_CHECKS", "value": "false"})
+        else:
+            repo.fix("checks do not start by themselves", "/actions/variables/AUTOMATIC_CHECKS", "PATCH", {"name": "AUTOMATIC_CHECKS", "value": "false"})
+    if not repo.call("/actions/permissions").get("enabled"):
+        print("note: Actions is off, so there are no releases; the owner decides about that")
+
     labels = {x["name"]: x for x in repo.call("/labels?per_page=100")}
     for name, (color, text) in LABELS.items():
         if name not in labels:
