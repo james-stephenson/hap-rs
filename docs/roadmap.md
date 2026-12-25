@@ -93,7 +93,7 @@ Found by reading the code; write a test that shows each one before fixing it.
 | --- | --- | --- | --- |
 | C1 | Serve snapshots over `/resource` | Done | [#106](https://github.com/james-stephenson/hap-rs/issues/106) |
 | C2a | TLV8 types for the camera stream settings | Done | [#117](https://github.com/james-stephenson/hap-rs/issues/117) |
-| C2 | Negotiate live streams with a controller | Planned | [#107](https://github.com/james-stephenson/hap-rs/issues/107) |
+| C2 | Negotiate live streams with a controller | Done | [#107](https://github.com/james-stephenson/hap-rs/issues/107) |
 | C3 | An IP camera accessory, with an example that streams a test picture | Planned | [#108](https://github.com/james-stephenson/hap-rs/issues/108) |
 | C4 | Show a live camera in the Home app on an iPhone | Planned | [#14](https://github.com/james-stephenson/hap-rs/issues/14) |
 

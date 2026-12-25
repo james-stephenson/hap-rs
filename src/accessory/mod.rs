@@ -49,6 +49,19 @@ pub trait HapAccessory: HapAccessorySetup + erased_serde::Serialize + Send + Syn
     ) -> Option<BoxFuture<'static, std::io::Result<Vec<u8>>>> {
         None
     }
+    /// Called after a controller has written the value of one of the accessory's characteristics, with a number that
+    /// identifies the controller's connection. An error is reported to the controller.
+    fn written(
+        &mut self,
+        _iid: u64,
+        _connection: u64,
+    ) -> Option<BoxFuture<'_, std::io::Result<()>>> {
+        None
+    }
+    /// Called when a connection closes, or its pairing is removed: end what was done for it.
+    fn connection_ended(&mut self, _connection: u64) -> Option<BoxFuture<'_, ()>> {
+        None
+    }
 }
 
 serialize_trait_object!(HapAccessory);

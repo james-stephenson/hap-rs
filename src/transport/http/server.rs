@@ -19,6 +19,7 @@ use crate::{
     Error, Result,
     event::Event,
     pointer,
+    storage::accessory_database::connection_id,
     transport::{
         http::{
             EventObject, Status, event_response,
@@ -315,6 +316,9 @@ impl Server {
                 );
 
                 let controller_id = encrypted_stream.controller_id.clone();
+                let connection_number = connection_id(&event_subscriptions);
+                let database = accessory_database.clone();
+                let database_at_close = accessory_database.clone();
                 let listener_id = event_emitter
                     .lock()
                     .await
@@ -322,11 +326,20 @@ impl Server {
                         let event_subscriptions_ = event_subscriptions.clone();
                         let stream_outgoing_ = stream_outgoing.clone();
                         let controller = *controller_id.read().expect("reading controller_id");
+                        let database = database.clone();
                         async move {
                             match *event {
                                 // A removed controller is sent nothing more.
                                 Event::ControllerUnpaired { id } if controller == Some(id) => {
                                     event_subscriptions_.lock().await.clear();
+                                    // On a task of its own: ending something may emit events, which waits for this one.
+                                    tokio::spawn(async move {
+                                        database
+                                            .lock()
+                                            .await
+                                            .connection_ended(connection_number)
+                                            .await;
+                                    });
                                 }
                                 Event::CharacteristicValueChanged {
                                     aid,
@@ -376,6 +389,11 @@ impl Server {
                     // Ended or failed, the connection will never want another event.
                     let _ = connection.await;
                     event_emitter_.lock().await.remove_listener(listener_id);
+                    database_at_close
+                        .lock()
+                        .await
+                        .connection_ended(connection_number)
+                        .await;
                 });
             }
 

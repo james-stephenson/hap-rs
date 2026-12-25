@@ -7,7 +7,10 @@
 //! The layout follows the work of Kacper Stasik in pull request 93 of the upstream project, which also provides the
 //! bytes captured from an Apple controller that the tests use.
 
+mod session;
 mod tlv8;
+
+pub use session::{PreparedStream, StreamHandler, StreamSessions};
 
 use std::{fmt, net::IpAddr};
 
