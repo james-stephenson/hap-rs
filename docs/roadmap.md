@@ -29,7 +29,7 @@ Read an issue and make it ready, as [issues.md](issues.md) says, before starting
 | 5 | Newer protocol stack | The newest crypto crates and hyper 1.x | Planned, partly blocked |
 | 6 | Housekeeping | The repository describes this fork, with less noise | Planned |
 | 7 | Cameras | A camera built on this crate shows a picture and live video in the Home app | In progress |
-| 8 | Upstream issues | Every open upstream issue and pull request has a decision here | Planned, after cameras |
+| 8 | Upstream issues | What is worth doing from upstream is done here | Planned, after cameras |
 
 Each unfinished item has a GitHub issue, linked in its row. The issue is the record of
 whether the item is done; a pull request closes it with `Closes #N`.
@@ -99,9 +99,20 @@ Found by reading the code; write a test that shows each one before fixing it.
 
 ## Phase 8: upstream issues
 
+Every item open upstream has a decision in [upstream.md](upstream.md). These are to be done, in this order.
+
 | ID | Item | Status | Issue |
 | --- | --- | --- | --- |
-| U1 | Decide on every open upstream issue and pull request, and schedule what is to be done | Planned | [#113](https://github.com/james-stephenson/hap-rs/issues/113) |
+| U1 | Decide on every open upstream issue and pull request | Done | [#113](https://github.com/james-stephenson/hap-rs/issues/113) |
+| U2 | Send linked services | Planned | [#119](https://github.com/james-stephenson/hap-rs/issues/119) |
+| U3 | Replace `get_if_addrs` | Planned | [#120](https://github.com/james-stephenson/hap-rs/issues/120) |
+| U4 | Stop a server cleanly | Planned | [#121](https://github.com/james-stephenson/hap-rs/issues/121) |
+| U5 | README: pairing and troubleshooting | Planned | [#122](https://github.com/james-stephenson/hap-rs/issues/122) |
+| U6 | Current state in the examples | Planned | [#123](https://github.com/james-stephenson/hap-rs/issues/123) |
+| U7 | Public pointer types | Planned | [#124](https://github.com/james-stephenson/hap-rs/issues/124) |
+| U8 | Change callback through a trait object | Planned | [#125](https://github.com/james-stephenson/hap-rs/issues/125) |
+| U9 | Add and remove services at runtime | Planned | [#126](https://github.com/james-stephenson/hap-rs/issues/126) |
+| U10 | Video doorbell accessory | Planned | [#127](https://github.com/james-stephenson/hap-rs/issues/127) |
 
 ## Not planned
 
