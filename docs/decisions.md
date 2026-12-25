@@ -106,6 +106,12 @@ sha2 0.10, hkdf 0.12 and srp 0.6 belong together. Moving to the newest RustCrypt
   local network's addresses, without VPN, loopback and link-local ones. The default host is a local IPv4 address.
 - **The mDNS responder runs on its own thread** (#32), so that no application runtime can drop its task first.
 
+## Cameras
+
+- **The crate negotiates, the application sends the media** (2026-12-25, for #107). It answers snapshots and agrees
+  streams and keys; encoding and SRTP are the application's, for example with `ffmpeg`. This keeps codecs out of the
+  crate.
+
 ## Upstream
 
 - **Security advisories stay in this repository for now** (the owner, 2026-12-24). Leave them as drafts: do not publish

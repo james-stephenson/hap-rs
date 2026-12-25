@@ -12,7 +12,7 @@ Apple's current definitions, current stable Rust, and a small CI that can be tru
 
 **Where it stands.** The foundation, the current HomeKit definitions (metadata 889) and the known defects are done. An
 iPhone 15 Pro on iOS 27.2.1 paired with the `lightbulb` example, controlled it and reconnected after a restart
-(2026-12-25, [#13](https://github.com/james-stephenson/hap-rs/issues/13)). Camera characteristics are untried.
+(2026-12-25, [#13](https://github.com/james-stephenson/hap-rs/issues/13)). Cameras are not supported yet; that is phase 7, and the work in hand.
 
 **Next action:** the item marked in progress in the pinned [status issue](https://github.com/james-stephenson/hap-rs/issues/37),
 which holds the order of all work.
@@ -25,9 +25,10 @@ Read an issue and make it ready, as [issues.md](issues.md) says, before starting
 | 1 | Foundation: dependencies, CI and conventions | A clean tree with checks on every pull request | Done |
 | 2 | Current HomeKit definitions | Accessories are built from Apple's metadata 889 | Done |
 | 3 | Defects | Only paired controllers can reach accessories, and bad input cannot crash the server | Done |
-| 4 | Proof on real devices | Pairing and control are verified with Apple hardware | In progress |
+| 4 | Proof on real devices | Pairing and control are verified with Apple hardware | Done |
 | 5 | Newer protocol stack | The newest crypto crates and hyper 1.x | Planned, partly blocked |
 | 6 | Housekeeping | The repository describes this fork, with less noise | Planned |
+| 7 | Cameras | A camera built on this crate shows a picture and live video in the Home app | Next |
 
 Each unfinished item has a GitHub issue, linked in its row. The issue is the record of
 whether the item is done; a pull request closes it with `Closes #N`.
@@ -67,7 +68,6 @@ Found by reading the code; write a test that shows each one before fixing it.
 | ID | Item | Status | Issue |
 | --- | --- | --- | --- |
 | P1 | Pair an iPhone or HomePod with the `lightbulb` example and control it | Done | [#13](https://github.com/james-stephenson/hap-rs/issues/13) |
-| P2 | Exercise a camera characteristic, if a camera accessory is wanted: four changed from `bool` to `u8` | Planned | [#14](https://github.com/james-stephenson/hap-rs/issues/14) |
 
 ## Phase 5: newer protocol stack
 
@@ -86,8 +86,18 @@ Found by reading the code; write a test that shows each one before fixing it.
 | H4 | Protect `main` with the CI checks and make releases immutable | Done | [#20](https://github.com/james-stephenson/hap-rs/issues/20) |
 | H5 | `hap-codegen` writes and deletes no examples (#53) | Done | [#21](https://github.com/james-stephenson/hap-rs/issues/21) |
 
+## Phase 7: cameras
+
+| ID | Item | Status | Issue |
+| --- | --- | --- | --- |
+| C1 | Serve snapshots over `/resource` | Planned | [#106](https://github.com/james-stephenson/hap-rs/issues/106) |
+| C2 | Negotiate live streams with a controller | Planned | [#107](https://github.com/james-stephenson/hap-rs/issues/107) |
+| C3 | An IP camera accessory, with an example that streams a test picture | Planned | [#108](https://github.com/james-stephenson/hap-rs/issues/108) |
+| C4 | Show a live camera in the Home app on an iPhone | Planned | [#14](https://github.com/james-stephenson/hap-rs/issues/14) |
+
 ## Not planned
 
 - **Bluetooth LE transport.** Only HAP over IP is implemented.
+- **HomeKit Secure Video recording and two-way audio,** for now. Live view and snapshots come first.
 - **Matter.** A different protocol; this crate is HAP only.
 - **Selling accessories.** That needs Apple's MFi Program; this work is for personal use.
