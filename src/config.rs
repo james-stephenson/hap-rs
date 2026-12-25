@@ -5,7 +5,7 @@ use macaddr::MacAddr6 as MacAddress;
 use rand::{rand_core, random, rngs::OsRng};
 use rand_core::TryRngCore;
 use serde::{Deserialize, Serialize};
-use std::net::IpAddr;
+use std::net::{IpAddr, Ipv4Addr};
 
 /// The `Config` struct is used to store configuration options for the HomeKit Accessory Server.
 ///
@@ -129,10 +129,132 @@ fn generate_ed25519_keypair() -> Ed25519Keypair {
 
 /// Returns the IP of the system's first non-loopback network interface or defaults to `127.0.0.1`.
 fn get_local_ip() -> IpAddr {
-    for iface in get_if_addrs::get_if_addrs().unwrap() {
-        if !iface.is_loopback() {
-            return iface.ip();
+    default_host(&interfaces())
+}
+
+/// The name and address of every network interface.
+fn interfaces() -> Vec<(String, IpAddr)> {
+    get_if_addrs::get_if_addrs()
+        .unwrap_or_default()
+        .into_iter()
+        .map(|interface| {
+            let ip = interface.ip();
+            (interface.name, ip)
+        })
+        .collect()
+}
+
+/// Whether other machines on the local network can be expected to reach an interface's address: not this machine
+/// only, not one link only, and not a VPN or other tunnel.
+fn on_local_network(name: &str, ip: IpAddr) -> bool {
+    const TUNNELS: [&str; 6] = ["utun", "tun", "tap", "wg", "tailscale", "ppp"];
+    if ip.is_loopback() || TUNNELS.iter().any(|tunnel| name.starts_with(tunnel)) {
+        return false;
+    }
+    match ip {
+        IpAddr::V4(ip) => {
+            // 100.64.0.0/10 is shared address space, which VPNs such as Tailscale use.
+            let shared = ip.octets()[0] == 100 && (64..128).contains(&ip.octets()[1]);
+            !ip.is_link_local() && !shared
+        }
+        IpAddr::V6(ip) => {
+            let link_local = ip.segments()[0] & 0xffc0 == 0xfe80;
+            let tailscale = ip.segments()[..3] == [0xfd7a, 0x115c, 0xa1e0];
+            !link_local && !tailscale
         }
     }
-    "127.0.0.1".parse().unwrap()
+}
+
+/// The address to listen on by default: on the local network if there is one, IPv4 before IPv6.
+fn default_host(interfaces: &[(String, IpAddr)]) -> IpAddr {
+    let local = || {
+        interfaces
+            .iter()
+            .filter(|(name, ip)| on_local_network(name, *ip))
+            .map(|(_, ip)| *ip)
+    };
+    local()
+        .find(|ip| matches!(ip, IpAddr::V4(ip) if ip.is_private()))
+        .or_else(|| local().find(IpAddr::is_ipv4))
+        .or_else(|| local().next())
+        .or_else(|| {
+            let mut all = interfaces.iter().map(|(_, ip)| *ip);
+            all.find(|ip| !ip.is_loopback())
+        })
+        .unwrap_or(IpAddr::V4(Ipv4Addr::LOCALHOST))
+}
+
+/// The addresses to announce for a server listening on `host`.
+pub(crate) fn announced_addresses(host: IpAddr) -> Vec<IpAddr> {
+    addresses_to_announce(host, &interfaces())
+}
+
+fn addresses_to_announce(host: IpAddr, interfaces: &[(String, IpAddr)]) -> Vec<IpAddr> {
+    if !host.is_unspecified() {
+        return vec![host];
+    }
+    interfaces
+        .iter()
+        .filter(|(name, ip)| on_local_network(name, *ip) && (host.is_ipv6() || ip.is_ipv4()))
+        .map(|(_, ip)| *ip)
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn interfaces(list: &[(&str, &str)]) -> Vec<(String, IpAddr)> {
+        list.iter()
+            .map(|(name, ip)| (name.to_string(), ip.parse().unwrap()))
+            .collect()
+    }
+
+    fn ip(address: &str) -> IpAddr {
+        address.parse().unwrap()
+    }
+
+    /// Loopback, a VPN, link-local addresses and several interfaces (#29).
+    #[test]
+    fn a_local_network_address_is_preferred() {
+        let all = interfaces(&[
+            ("lo0", "127.0.0.1"),
+            ("utun4", "10.8.0.2"),
+            ("tailscale0", "100.64.0.1"),
+            ("en0", "fe80::1"),
+            ("en0", "fd00::10"),
+            ("en0", "192.168.1.10"),
+            ("en1", "192.168.2.10"),
+        ]);
+
+        assert_eq!(default_host(&all), ip("192.168.1.10"));
+        assert_eq!(
+            addresses_to_announce(ip("0.0.0.0"), &all),
+            [ip("192.168.1.10"), ip("192.168.2.10")]
+        );
+        assert_eq!(
+            addresses_to_announce(ip("::"), &all),
+            [ip("fd00::10"), ip("192.168.1.10"), ip("192.168.2.10")]
+        );
+    }
+
+    #[test]
+    fn one_host_is_the_only_address_announced() {
+        let all = interfaces(&[("en0", "192.168.1.10"), ("en1", "192.168.2.10")]);
+
+        assert_eq!(
+            addresses_to_announce(ip("192.168.2.10"), &all),
+            [ip("192.168.2.10")]
+        );
+    }
+
+    #[test]
+    fn what_there_is_is_used_without_a_local_ipv4_address() {
+        let ipv6_only = interfaces(&[("lo0", "127.0.0.1"), ("en0", "fd00::10")]);
+        let vpn_only = interfaces(&[("lo0", "127.0.0.1"), ("utun4", "10.8.0.2")]);
+
+        assert_eq!(default_host(&ipv6_only), ip("fd00::10"));
+        assert_eq!(default_host(&vpn_only), ip("10.8.0.2"));
+        assert_eq!(default_host(&[]), ip("127.0.0.1"));
+    }
 }
