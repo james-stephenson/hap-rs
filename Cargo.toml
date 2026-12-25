@@ -63,7 +63,11 @@ tokio = { version = "1.48", features = ["io-util", "rt-multi-thread", "time", "m
 [workspace]
 members = ["codegen"]
 
-# No debug info in development and test builds: a cold test build links 45 examples, and takes about 30% less time
+# No debug info in development and test builds: a cold test build links the tests and examples, and takes about 30% less time
 # and disk space without it. CARGO_PROFILE_DEV_DEBUG=2 brings it back for one command.
 [profile.dev]
 debug = false
+
+# Pair setup does 3072-bit arithmetic, which is far too slow unoptimized.
+[profile.dev.package.num-bigint]
+opt-level = 3
