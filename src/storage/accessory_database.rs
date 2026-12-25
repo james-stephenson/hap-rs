@@ -8,6 +8,7 @@ use crate::{
     Error, Result,
     accessory::HapAccessory,
     characteristic::Perm,
+    characteristic::wire_value,
     pointer,
     transport::http::{ReadResponseObject, Status, WriteObject, WriteResponseObject},
 };
@@ -101,7 +102,9 @@ impl AccessoryDatabase {
                         if characteristic.get_id() == iid {
                             let characteristic_perms = characteristic.get_perms();
                             if characteristic_perms.contains(&Perm::PairedRead) {
-                                result_object.value = Some(characteristic.get_value().await?);
+                                let value = characteristic.get_value().await?;
+                                result_object.value =
+                                    Some(wire_value(&characteristic.get_format(), value));
                                 if meta {
                                     result_object.format = Some(characteristic.get_format());
                                     result_object.unit = characteristic.get_unit();
@@ -222,6 +225,10 @@ impl AccessoryDatabase {
 
 #[cfg(test)]
 mod tests {
+    use crate::characteristic::{
+        Format,
+        supported_video_stream_configuration::SupportedVideoStreamConfigurationCharacteristic,
+    };
     use std::sync::atomic::{AtomicUsize, Ordering};
 
     use futures::FutureExt;
@@ -230,7 +237,7 @@ mod tests {
     use super::*;
     use crate::{
         accessory::{AccessoryInformation, lightbulb::LightbulbAccessory},
-        characteristic::HapCharacteristic,
+        characteristic::{HapCharacteristic, HapCharacteristicSetup},
         event::{Event, EventEmitter},
     };
 
@@ -302,5 +309,50 @@ mod tests {
                 "{value}"
             );
         }
+    }
+
+    /// TLV8 and data travel as base64 text, both ways, and events carry it too (#115).
+    #[tokio::test]
+    async fn tlv8_values_travel_as_base64() {
+        let event_emitter = Arc::new(Mutex::new(EventEmitter::new()));
+        let events = Arc::new(std::sync::Mutex::new(Vec::new()));
+        let seen = events.clone();
+        event_emitter
+            .lock()
+            .await
+            .add_listener(Box::new(move |event| {
+                if let Event::CharacteristicValueChanged { value, .. } = event {
+                    seen.lock().unwrap().push(value.clone());
+                }
+                async {}.boxed()
+            }));
+        let mut camera = SupportedVideoStreamConfigurationCharacteristic::new(1, 1);
+        camera.set_event_emitter(Some(event_emitter));
+        camera.set_event_notifications(Some(true));
+
+        // What the application sets is sent as base64, in the accessory list and in the event.
+        HapCharacteristic::set_value(&mut camera, json!([1, 2, 3]))
+            .await
+            .unwrap();
+        assert_eq!(
+            serde_json::to_value(&camera).unwrap()["value"],
+            json!("AQID")
+        );
+        assert_eq!(*events.lock().unwrap(), [json!("AQID")]);
+
+        // What a controller writes is decoded, and the application sees bytes.
+        HapCharacteristic::set_value(&mut camera, json!("BAUG"))
+            .await
+            .unwrap();
+        assert_eq!(
+            HapCharacteristic::get_value(&mut camera).await.unwrap(),
+            json!([4, 5, 6])
+        );
+
+        assert!(matches!(
+            HapCharacteristic::set_value(&mut camera, json!("not base64!")).await,
+            Err(Error::InvalidValue(_))
+        ));
+        assert_eq!(wire_value(&Format::String, json!("AQID")), json!("AQID"));
     }
 }

@@ -1,4 +1,5 @@
 use async_trait::async_trait;
+use base64::prelude::{BASE64_STANDARD, Engine};
 use erased_serde::serialize_trait_object;
 use futures::future::BoxFuture;
 use serde::{
@@ -322,7 +323,7 @@ where
                     .emit(&Event::CharacteristicValueChanged {
                         aid: self.accessory_id,
                         iid: self.id,
-                        value: json!(&val),
+                        value: wire_value(&self.format, json!(&val)),
                     })
                     .await;
             }
@@ -468,6 +469,16 @@ where
     }
 }
 
+/// The value as HomeKit sends it: TLV8 and data travel as base64 text, everything else as it is.
+pub(crate) fn wire_value(format: &Format, value: serde_json::Value) -> serde_json::Value {
+    if matches!(format, Format::Tlv8 | Format::Data) {
+        if let Ok(bytes) = Vec::<u8>::deserialize(&value) {
+            return json!(BASE64_STANDARD.encode(bytes));
+        }
+    }
+    value
+}
+
 impl<T: fmt::Debug + Default + Clone + Serialize + Send + Sync> Serialize for Characteristic<T> {
     fn serialize<S: Serializer>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error> {
         let mut state = serializer.serialize_struct("Characteristic", 15)?;
@@ -483,7 +494,7 @@ impl<T: fmt::Debug + Default + Clone + Serialize + Send + Sync> Serialize for Ch
         }
 
         if self.perms.contains(&Perm::PairedRead) {
-            state.serialize_field("value", &self.value)?;
+            state.serialize_field("value", &wire_value(&self.format, json!(&self.value)))?;
         }
         if let Some(ref unit) = self.unit {
             state.serialize_field("unit", unit)?;
@@ -865,7 +876,18 @@ where
                 return Err(Error::InvalidValue(Characteristic::get_format(self)));
             }
         } else {
-            v = serde_json::from_value(value)
+            // A controller writes TLV8 and data as base64 text; an application sets the bytes themselves.
+            let decoded = match &value {
+                serde_json::Value::String(text)
+                    if matches!(self.format, Format::Tlv8 | Format::Data) =>
+                {
+                    BASE64_STANDARD.decode(text).ok()
+                }
+                _ => None,
+            };
+            v = decoded
+                .and_then(|bytes| serde_json::from_value(json!(bytes)).ok())
+                .map_or_else(|| serde_json::from_value(value), Ok)
                 .map_err(|_| Error::InvalidValue(Characteristic::get_format(self)))?;
         }
         Characteristic::set_value(self, v).await
