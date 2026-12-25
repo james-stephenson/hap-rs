@@ -24,7 +24,6 @@ pub struct IpServer {
     storage: pointer::Storage,
     accessory_database: pointer::AccessoryDatabase,
     http_server: HttpServer,
-    mdns_responder: pointer::MdnsResponder,
     aid_cache: Arc<Mutex<Vec<u64>>>,
 }
 
@@ -208,7 +207,6 @@ impl IpServer {
             storage,
             accessory_database,
             http_server,
-            mdns_responder,
             aid_cache,
         };
 
@@ -219,19 +217,7 @@ impl IpServer {
 #[async_trait]
 impl Server for IpServer {
     fn run_handle(&self) -> BoxFuture<'_, Result<()>> {
-        let http_handle = self.http_server.run_handle();
-        let mdns_responder = self.mdns_responder.clone();
-
-        let handle = async move {
-            let mdns_handle = mdns_responder.lock().await.run_handle();
-
-            futures::try_join!(http_handle, mdns_handle.map(|_| Ok(())))?;
-
-            Ok(())
-        }
-        .boxed();
-
-        Box::pin(handle)
+        self.http_server.run_handle()
     }
 
     fn config_pointer(&self) -> pointer::Config {
@@ -319,7 +305,7 @@ mod tests {
     /// A closed connection leaves no listener behind (#28).
     #[test]
     fn closed_connections_remove_their_listeners() {
-        // The runtime is leaked: dropping one while a server exists aborts the process (#32).
+        // The runtime is leaked, so that the server keeps running until the test ends.
         let runtime = Box::leak(Box::new(
             tokio::runtime::Builder::new_multi_thread()
                 .enable_all()

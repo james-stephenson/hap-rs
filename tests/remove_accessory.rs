@@ -11,7 +11,7 @@ use hap::{
 
 #[test]
 fn an_accessory_can_be_removed() {
-    // The runtime is leaked: dropping one while a server exists aborts the process (#32).
+    // The runtime is leaked, so that the server keeps running until the test ends.
     let runtime = Box::leak(Box::new(
         tokio::runtime::Builder::new_multi_thread()
             .enable_all()

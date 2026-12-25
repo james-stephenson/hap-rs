@@ -32,7 +32,7 @@ const CONTROLLER_KEY: [u8; 32] = [5; 32];
 const OTHER_ID: &str = "a1b2c3d4-0000-4000-8000-000000000002";
 const OTHER_KEY: [u8; 32] = [6; 32];
 
-/// The server runs on a runtime that is never dropped: dropping one while a server exists aborts the process (#32).
+/// A runtime that outlives the tests, so that their servers keep running.
 fn runtime() -> &'static tokio::runtime::Runtime {
     static RUNTIME: OnceLock<tokio::runtime::Runtime> = OnceLock::new();
     RUNTIME.get_or_init(|| {

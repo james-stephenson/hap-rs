@@ -32,7 +32,7 @@ fn identify(address: SocketAddr) -> std::io::Result<String> {
 
 #[test]
 fn the_server_survives_reset_connections() {
-    // The runtime is leaked: dropping one while a server exists aborts the process (#32).
+    // The runtime is leaked, so that the server keeps running until the test ends.
     let runtime = Box::leak(Box::new(
         tokio::runtime::Builder::new_multi_thread()
             .enable_all()
