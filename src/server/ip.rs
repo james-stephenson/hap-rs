@@ -294,3 +294,64 @@ impl Server for IpServer {
     //     Ok(())
     // }
 }
+
+#[cfg(test)]
+mod tests {
+    use std::{
+        net::{TcpListener, TcpStream},
+        time::Duration,
+    };
+
+    use super::*;
+    use crate::storage::FileStorage;
+
+    /// Waits until the server has the expected number of listeners.
+    async fn listeners(server: &IpServer, expected: usize) {
+        for _ in 0..50 {
+            if server.http_server.listener_count().await == expected {
+                return;
+            }
+            tokio::time::sleep(Duration::from_millis(100)).await;
+        }
+        assert_eq!(server.http_server.listener_count().await, expected);
+    }
+
+    /// A closed connection leaves no listener behind (#28).
+    #[test]
+    fn closed_connections_remove_their_listeners() {
+        // The runtime is leaked: dropping one while a server exists aborts the process (#32).
+        let runtime = Box::leak(Box::new(
+            tokio::runtime::Builder::new_multi_thread()
+                .enable_all()
+                .build()
+                .unwrap(),
+        ));
+        runtime.block_on(async {
+            let dir = std::env::temp_dir().join(format!("hap-listeners-{}", std::process::id()));
+            std::fs::create_dir_all(&dir).unwrap();
+            let port = TcpListener::bind("127.0.0.1:0")
+                .unwrap()
+                .local_addr()
+                .unwrap()
+                .port();
+            let config = Config {
+                host: "127.0.0.1".parse().unwrap(),
+                port,
+                ..Default::default()
+            };
+            let storage = FileStorage::new(&dir).await.unwrap();
+            let server = IpServer::new(config, storage).await.unwrap();
+            let serving = server.clone();
+            tokio::spawn(async move { serving.run_handle().await.unwrap() });
+            tokio::time::sleep(Duration::from_millis(500)).await;
+            let before = server.http_server.listener_count().await;
+
+            let connections: Vec<_> = (0..5)
+                .map(|_| TcpStream::connect(("127.0.0.1", port)).unwrap())
+                .collect();
+            listeners(&server, before + 5).await;
+            drop(connections);
+            listeners(&server, before).await;
+        });
+    }
+}

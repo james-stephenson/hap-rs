@@ -246,6 +246,11 @@ impl Server {
         }
     }
 
+    #[cfg(test)]
+    pub(crate) async fn listener_count(&self) -> usize {
+        self.event_emitter.lock().await.listener_count()
+    }
+
     pub fn run_handle(&self) -> BoxFuture<'_, Result<()>> {
         let config = self.config.clone();
         let storage = self.storage.clone();
@@ -296,7 +301,7 @@ impl Server {
                     shared_pair_setup.clone(),
                 );
 
-                event_emitter
+                let listener_id = event_emitter
                     .lock()
                     .await
                     .add_listener(Box::new(move |event| {
@@ -344,11 +349,15 @@ impl Server {
                 http.http1_preserve_header_case(true);
 
                 tokio::spawn(encrypted_stream.map_err(|e| error!("{:?}", e)).map(|_| ()));
-                tokio::spawn(
-                    http.serve_connection(stream_wrapper, api)
-                        .map_err(|e| error!("{:?}", e))
-                        .map(|_| ()),
-                );
+                let connection = http
+                    .serve_connection(stream_wrapper, api)
+                    .map_err(|e| error!("{:?}", e));
+                let event_emitter_ = event_emitter.clone();
+                tokio::spawn(async move {
+                    // Ended or failed, the connection will never want another event.
+                    let _ = connection.await;
+                    event_emitter_.lock().await.remove_listener(listener_id);
+                });
             }
 
             #[allow(unreachable_code)]
