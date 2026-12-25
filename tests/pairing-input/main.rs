@@ -5,6 +5,8 @@ mod server;
 use server::{Conn, start, start_paired, tlv, tlv_error};
 
 const UNKNOWN: u8 = 0x01;
+const AUTHENTICATION: u8 = 0x02;
+const MAX_TRIES: u8 = 0x05;
 const UNAVAILABLE: u8 = 0x06;
 const BUSY: u8 = 0x07;
 /// Pair setup M1.
@@ -76,4 +78,24 @@ fn a_second_setup_is_busy_until_the_first_connection_closes() {
         tlv_error(&second.post("/pair-setup", M1).1).is_none()
     });
     assert!(freed, "the setup of a closed connection stayed busy");
+}
+
+/// Wrong proofs are counted over all connections, and after 100 pair setup is refused (#11).
+#[test]
+fn too_many_wrong_proofs_are_refused() {
+    let port = start("tries");
+    let wrong_proof = tlv(&[(0x06, &[3]), (0x03, &[2; 384]), (0x04, &[0; 64])]);
+    let mut conn = Conn::open(port);
+    for attempt in 0..100 {
+        if attempt % 10 == 0 {
+            conn = Conn::open(port);
+        }
+        let (_, m2) = conn.post("/pair-setup", M1);
+        assert_eq!(tlv_error(&m2), None, "M1 of attempt {attempt}");
+        let (_, m4) = conn.post("/pair-setup", &wrong_proof);
+        assert_eq!(tlv_error(&m4), Some(AUTHENTICATION), "attempt {attempt}");
+    }
+
+    let (_, m2) = Conn::open(port).post("/pair-setup", M1);
+    assert_eq!(tlv_error(&m2), Some(MAX_TRIES));
 }

@@ -49,7 +49,12 @@ struct SharedState {
     /// Points at the token of the one connection whose setup is in progress. The connection drops the token when its
     /// setup ends, and with itself when it closes.
     holder: Weak<()>,
+    /// Failed proofs since the last successful one, over all connections.
+    failed_proofs: u32,
 }
+
+/// How many wrong proofs of the setup code an accessory takes before it refuses pair setup.
+const MAX_FAILED_PROOFS: u32 = 100;
 
 impl SharedPairSetup {
     /// Claims the setup for a connection, unless another connection holds it.
@@ -65,11 +70,24 @@ impl SharedPairSetup {
         *token = Some(new);
         true
     }
+
+    fn too_many_failures(&self) -> bool {
+        let state = self.0.lock().expect("locking the shared pair setup state");
+        state.failed_proofs >= MAX_FAILED_PROOFS
+    }
+
+    fn record_proof(&self, correct: bool) {
+        let mut state = self.0.lock().expect("locking the shared pair setup state");
+        state.failed_proofs = if correct {
+            0
+        } else {
+            state.failed_proofs.saturating_add(1)
+        };
+    }
 }
 
 pub struct PairSetup {
     session: Option<Session>,
-    unsuccessful_tries: u8,
     shared: SharedPairSetup,
     token: Option<Arc<()>>,
 }
@@ -78,7 +96,6 @@ impl PairSetup {
     pub fn new(shared: SharedPairSetup) -> PairSetup {
         PairSetup {
             session: None,
-            unsuccessful_tries: 0,
             shared,
             token: None,
         }
@@ -169,50 +186,25 @@ impl TlvHandlerExt for PairSetup {
         async move {
             let is_last = matches!(step, Step::Exchange { .. });
             let result = match step {
-                Step::Start => match handle_start(self, config, storage).await {
-                    Ok(res) => {
-                        self.unsuccessful_tries = 0;
-                        Ok(res)
-                    }
-                    Err(err) => {
-                        self.unsuccessful_tries += 1;
-                        Err(tlv::ErrorContainer::new(
-                            StepNumber::SrpStartResponse as u8,
-                            err,
-                        ))
-                    }
-                },
+                Step::Start => handle_start(self, config, storage)
+                    .await
+                    .map_err(|err| (StepNumber::SrpStartResponse, err)),
                 Step::Verify { a_pub, a_proof } => {
-                    match handle_verify(self, &a_pub, &a_proof).await {
-                        Ok(res) => {
-                            self.unsuccessful_tries = 0;
-                            Ok(res)
-                        }
-                        Err(err) => {
-                            self.unsuccessful_tries += 1;
-                            Err(tlv::ErrorContainer::new(
-                                StepNumber::SrpVerifyResponse as u8,
-                                err,
-                            ))
-                        }
+                    // Only a proof for a setup this connection started is a guess at the code.
+                    let guess = self.session.is_some();
+                    let result = handle_verify(self, &a_pub, &a_proof).await;
+                    if guess {
+                        self.shared.record_proof(result.is_ok());
                     }
+                    result.map_err(|err| (StepNumber::SrpVerifyResponse, err))
                 }
                 Step::Exchange { data } => {
-                    match handle_exchange(self, config, storage, event_emitter, &data).await {
-                        Ok(res) => {
-                            self.unsuccessful_tries = 0;
-                            Ok(res)
-                        }
-                        Err(err) => {
-                            self.unsuccessful_tries += 1;
-                            Err(tlv::ErrorContainer::new(
-                                StepNumber::ExchangeResponse as u8,
-                                err,
-                            ))
-                        }
-                    }
+                    handle_exchange(self, config, storage, event_emitter, &data)
+                        .await
+                        .map_err(|err| (StepNumber::ExchangeResponse, err))
                 }
-            };
+            }
+            .map_err(|(step, err)| tlv::ErrorContainer::new(step as u8, err));
             // The setup is over once it has succeeded or failed: let another connection start one. A refused M1 has no
             // session of this connection to end.
             if is_last || result.is_err() {
@@ -237,7 +229,7 @@ async fn handle_start(
         return Err(tlv::Error::Unavailable);
     }
 
-    if handler.unsuccessful_tries > 100 {
+    if handler.shared.too_many_failures() {
         return Err(tlv::Error::MaxTries);
     }
 
