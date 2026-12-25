@@ -1,7 +1,7 @@
 # The template of this repository. See docs/templates.md.
 [parent]
 repository = "james-stephenson/rust-template"
-version = "0.6.1+main.08a375f"
+version = "0.6.1+main.86040e8"
 
 [exceptions]
 ".github/workflows/ci.yml" = "follows current stable Rust, has the job semver, and runs without Clippy (#19) and Cargo.lock (#18) for now; see docs/decisions.md"

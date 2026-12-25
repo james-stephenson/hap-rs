@@ -203,7 +203,7 @@ The pinned issue `Status: the order of work` is the plan, written for a person w
 
 ## Needs you
 ### Decisions
-- [ ] #20 Should main require the CI checks?
+- [ ] #20
   - **Recommended:** yes, because it costs nothing and stops a merge with a failing check.
   - **If you do not answer:** nothing changes.
 
@@ -221,33 +221,35 @@ The pinned issue `Status: the order of work` is the plan, written for a person w
 
 ## Now: defects
 ### Security and crashes
-- [x] #8 Accessory endpoints answer without a verified session (P1)
-- [ ] **#27 An aborted connection stops the whole server (P1)**, in progress
+- [x] #8 (P1)
+- [ ] #27 (P1), in progress
 
 ### Connections
-- [ ] #22 Encrypted sessions stall on split frames and cut long responses (P2)
+- [ ] #22 (P2)
 
 ## Next: proof on real devices
-- [ ] #13 Pair a real Apple device with the lightbulb example
+- [ ] #13
   - Needs the owner and an iPhone.
 
 ## Later
 <details><summary>Phase 6: housekeeping</summary>
 
-- [ ] #18 Commit Cargo.lock
+- [ ] #18
 
 </details>
 ```
 
 - **Order.** Top to bottom is the order of work. The first box without a tick is what happens next.
-- **Boxes.** Every item is a checkbox with the number and the exact title, and a bug has its severity. A note goes on an indented line below it. The item being worked on is bold and ends with `, in progress`; when nothing is, "Working on" says what the work waits for.
+- **Boxes.** Every item is a checkbox with **only the number**. GitHub shows the title and the state of an issue in a list by itself, so writing the title makes everybody read it twice. Two things may follow, because GitHub does not show them: the severity of a bug, `(P1)`, and `, in progress`.
+- **Notes.** A note goes on an indented line below the item, and only when it says something that the title does not: what it waits for, why it comes first, what is left. Without such a thing there is no note.
+- **In progress.** The item being worked on ends with `, in progress`; when nothing is, "Working on" says what the work waits for.
 - **Groups.** Items are grouped under `###` headings by the outcome they lead to.
 - **Later.** Each later phase is a folded list with the name of the milestone, in the order it will be worked, and `Backlog` comes last. Every open issue is in Now, Next or Later, so nothing is forgotten.
 - **Plan.** One row for each milestone with open issues, except `Backlog`, under the name of the milestone. One row is **Now**.
 - **Needs you.** It comes before the plan. **Decisions** lists every open `decision` with the recommendation and with what happens without an answer, each in one line; the owner answers with a comment on the issue. A decision that was answered but is not recorded yet says **Answered**, and a closed one is removed. **To do** is what only the owner can do, and what waits for it. A part with nothing in it says "None".
 - **Nothing else.** How to work is in this file and in `CONTRIBUTING.md`.
 
-Whoever starts an item marks it, and whoever merges it ticks it. Ticked items stay until their phase is done. The checker reports a box that disagrees with its issue, a changed title and an open issue that is missing. Every pull request shows that report as a warning, which blocks nothing: bring the plan up to date when you see it.
+Whoever starts an item marks it, and whoever merges it ticks it. Ticked items stay until their phase is done. The checker reports a box that disagrees with its issue, a title that is written out and an open issue that is missing. Someone who reads the text and not the page, such as an agent, gets the plan with its titles from `python3 .github/check_issues.py --plan`. Every pull request shows that report as a warning, which blocks nothing: bring the plan up to date when you see it.
 
 ### Decisions
 

@@ -14,7 +14,7 @@
     },
     ".github/check_issues.py": {
       "from": "base-template",
-      "sha256": "faef437d48ab09607ee93ca77869252adebbaa4d07d7756051978fd89a82952d"
+      "sha256": "ea1ec4bea344b68090c887de7374f7206185042dac44f5e2615d536db2e33a9e"
     },
     ".github/check_pr_body.py": {
       "from": "base-template",
@@ -54,7 +54,7 @@
     },
     "docs/issues.md": {
       "from": "base-template",
-      "sha256": "52fb489d8e9bbe8d2a0f48c78e5cdd8ddda56fc75a5d8f3be6b040af822cea6c"
+      "sha256": "6ab9d91799e348328f113112b0deebcf8c1dc5cf409c595371412bcd85497931"
     },
     "docs/openapi.md": {
       "from": "base-template",
@@ -87,7 +87,7 @@
       "rust-template": "dad1d497f6486bb70715c471378d81ec2981fdcbddc7f763afe51e001850ba25"
     },
     "AGENTS.md": {
-      "base-template": "711c75a843f4c530c7f7bde9265f048c8a9e9b94209b65edc4a4f6306dcf15cf"
+      "base-template": "d39108166566645f66152f4de1d062fddb745916b2e1c699ccc78c185f1a8fdc"
     },
     "CONTRIBUTING.md": {
       "base-template": "aefafe29a7ec9d664242222006ee905b0c02db7f9450276233e591dac9ce773c",
