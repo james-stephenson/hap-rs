@@ -17,7 +17,7 @@ async fn main() -> Result<()> {
         },
     )?;
 
-    let mut storage = FileStorage::current_dir().await?;
+    let mut storage = FileStorage::new(concat!("data/", env!("CARGO_CRATE_NAME"))).await?;
 
     let config = match storage.load_config().await {
         Ok(mut config) => {

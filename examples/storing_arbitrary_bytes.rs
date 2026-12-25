@@ -26,7 +26,7 @@ async fn main() -> Result<()> {
         },
     )?;
 
-    let mut storage = FileStorage::current_dir().await?;
+    let mut storage = FileStorage::new(concat!("data/", env!("CARGO_CRATE_NAME"))).await?;
 
     let config = match storage.load_config().await {
         Ok(mut config) => {
@@ -78,7 +78,9 @@ async fn main() -> Result<()> {
     }));
 
     // TODO - creating another FileStorage instance on the same underlying directory isn't that elegant
-    let state_storage = Arc::new(Mutex::new(FileStorage::current_dir().await?));
+    let state_storage = Arc::new(Mutex::new(
+        FileStorage::new(concat!("data/", env!("CARGO_CRATE_NAME"))).await?,
+    ));
     let state_ = state.clone();
     let state_storage_ = state_storage.clone();
     lightbulb.lightbulb.power_state.on_update_async(Some(
