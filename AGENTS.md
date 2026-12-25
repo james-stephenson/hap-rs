@@ -3,7 +3,7 @@
 Read "This repository" in [CONTRIBUTING.md](CONTRIBUTING.md) first: this is a public fork, and `gh` posts to the upstream repository unless `-R james-stephenson/hap-rs` is given. A security fault goes in a private advisory, never in an issue or a pull request.
 
 <!-- begin base-template: change it there -->
-1. Read the pinned status issue for what is next, then that issue. `python3 .github/check_issues.py --plan` prints it with the titles; in the issue itself, write only the numbers. Do not start one with `needs-detail` or `blocked`, or one that is `In progress`.
+1. Read the pinned status issue for what is next, then that issue. `python3 .github/check_issues.py --plan` prints it with the titles; `--add N --before M` puts an issue in it. Do not type a line of the plan yourself: it has only the number. Do not start one with `needs-detail` or `blocked`, or one that is `In progress`.
 2. **Keep the status of the issue true.** Set `In progress` before the first change, and `Todo` when you stop: `gh api -X PATCH repos/OWNER/NAME/issues/N -f status="In progress"`. GitHub sets the rest from `Closes #N`. [docs/issues.md](docs/issues.md#issue-status) has the details.
 3. In a private repository, merge with `python3 .github/check_pull_request.py NUMBER --merge` and never without it. Do not wait for checks on GitHub there: none start.
 4. Follow [CONTRIBUTING.md](CONTRIBUTING.md) and [docs/issues.md](docs/issues.md).
