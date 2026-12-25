@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.0 (2026-12-25)
 
 Tested with an iPhone 15 Pro on iOS 27.2.1: pairing, control, and reconnecting after a restart. It fixes defects in
 pairing, sessions, input handling and discovery, so upgrade from any earlier version. Cameras are not supported yet, and
@@ -8,6 +8,45 @@ the public interface can still change.
 
 To upgrade: a paired accessory no longer starts pair setup again, setting a value outside a characteristic's limits is
 now an error, and the examples keep their state in `data/<example name>`.
+
+### Breaking changes
+
+- **characteristic:** Enforce the declared limits on writes (#90)
+
+### Features
+
+- **release:** Ship something to install for every computer (#84)
+
+### Fixes
+
+- **examples:** Keep each example's state in its own folder (#103)
+- **mdns:** Announce only addresses the server answers on (#94)
+- **mdns:** Stop a server without aborting the program (#93)
+- **server:** End a controller's sessions when its pairing is removed (#92)
+- **server:** Remove a connection's event listener when it closes (#91)
+- **pairing:** Make the pair setup retry limit effective (#89)
+- **pairing:** Refuse pair setup when already paired or busy (#88)
+- **pairing:** Answer malformed input with an error instead of panicking (#87)
+
+### Other changes
+
+- Let 0.1.0 get its own changelog section (#110)
+- Plan camera support and summarize the next release (#109)
+- Commit Cargo.lock and test with --locked (#105)
+- Point package metadata and the README at this fork (#104)
+- **roadmap:** Record the passed test with an iPhone (#100)
+- **template:** Update rust-template to 0.8.0 (#99)
+- **template:** Update rust-template to 0.7.0 (#98)
+- **template:** Take what rust-template has since 0.6.1 (#97)
+- **template:** Take what rust-template has since 0.6.1 (#96)
+- **template:** Take what rust-template has since 0.6.1 (#95)
+- Keep security advisories in this repository for now (#86)
+- **template:** Update rust-template to 0.6.1 (#85)
+- **template:** Update rust-template to 0.5.0 (#83)
+- **template:** Update rust-template to 0.3.0 (#82)
+- Follow the default Rust style (#81)
+- Follow rust-template (#79)
+- Compare the public interface with main (#76)
 
 ## v0.1.0-pre.17 (2026-12-24)
 
