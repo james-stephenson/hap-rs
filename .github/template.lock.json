@@ -42,7 +42,7 @@
     },
     ".github/workflows/release.yml": {
       "from": "base-template",
-      "sha256": "0cd9107c242de1387070b03b798b9757dd550d981d87326e5ff87e95a8f002ba"
+      "sha256": "00520c597b5235ea7be4927d82b03f0d2c5f07676265fce095c6473897871f07"
     },
     "commitlint.config.mjs": {
       "from": "base-template",
