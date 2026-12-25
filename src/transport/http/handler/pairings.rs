@@ -57,12 +57,13 @@ impl TlvHandlerExt for Pairings {
 
             debug!("received body: {:?}", &body_bytes[..]);
 
-            let mut decoded = tlv::decode(&body_bytes[..]);
+            let mut decoded = tlv::decode(&body_bytes[..])
+                .map_err(|e| tlv::ErrorContainer::new(StepNumber::Unknown as u8, e))?;
             if decoded.get(&(Type::State as u8)) != Some(&vec![1]) {
                 return Err(tlv::ErrorContainer::new(0, tlv::Error::Unknown));
             }
             match decoded.get(&(Type::Method as u8)) {
-                Some(handler) => match handler[0] {
+                Some(handler) => match handler.first().copied().unwrap_or_default() {
                     x if x == HandlerNumber::Add as u8 => {
                         let pairing_id = decoded.remove(&(Type::Identifier as u8)).ok_or(
                             tlv::ErrorContainer::new(StepNumber::Res as u8, tlv::Error::Unknown),
@@ -73,9 +74,14 @@ impl TlvHandlerExt for Pairings {
                         let perms = decoded.remove(&(Type::Permissions as u8)).ok_or(
                             tlv::ErrorContainer::new(StepNumber::Res as u8, tlv::Error::Unknown),
                         )?;
-                        let permissions = Permissions::from_byte(perms[0]).map_err(|_| {
-                            tlv::ErrorContainer::new(StepNumber::Res as u8, tlv::Error::Unknown)
-                        })?;
+                        let permissions =
+                            Permissions::from_byte(perms.first().copied().unwrap_or(u8::MAX))
+                                .map_err(|_| {
+                                    tlv::ErrorContainer::new(
+                                        StepNumber::Res as u8,
+                                        tlv::Error::Unknown,
+                                    )
+                                })?;
                         Ok(HandlerType::Add {
                             pairing_id,
                             ltpk,
@@ -162,12 +168,16 @@ async fn handle_add(
 
     let uuid_str = str::from_utf8(&pairing_id)?;
     let pairing_uuid = Uuid::parse_str(uuid_str)?;
+    let ltpk: [u8; 32] = ltpk
+        .as_slice()
+        .try_into()
+        .map_err(|_| tlv::Error::Unknown)?;
 
     let mut s = storage.lock().await;
     match s.load_pairing(&pairing_uuid).await {
         Ok(mut pairing) => {
             if ed25519_dalek::VerifyingKey::from_bytes(&pairing.public_key)?
-                != ed25519_dalek::VerifyingKey::from_bytes(&ltpk.try_into().expect("Wrong length"))?
+                != ed25519_dalek::VerifyingKey::from_bytes(&ltpk)?
             {
                 return Err(tlv::Error::Unknown);
             }
@@ -189,12 +199,10 @@ async fn handle_add(
                 }
             }
 
-            let mut public_key = [0; 32];
-            public_key.clone_from_slice(&ltpk);
             let pairing = Pairing {
                 id: pairing_uuid,
                 permissions,
-                public_key,
+                public_key: ltpk,
             };
             s.save_pairing(&pairing).await?;
 
