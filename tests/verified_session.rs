@@ -848,7 +848,8 @@ fn a_malformed_stream_value_is_an_error() {
         (server.stream.selected, selection(9, 1)),
     ] {
         let (status, body) = write_tlv(&mut conn, iid, &value);
-        assert_eq!(status, 207);
+        // 400 when every write of a request fails, as here; 207 when only some do.
+        assert_eq!(status, 400);
         assert!(String::from_utf8_lossy(&body).contains("-70402"));
     }
     expect_log(&server, &[]);
