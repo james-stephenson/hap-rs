@@ -21,6 +21,10 @@ pub enum Error {
     ValueBelowMinValue,
     #[error("The value is above the `max_value` of the characteristic.")]
     ValueAboveMaxValue,
+    #[error("The value is not one the characteristic allows.")]
+    ValueNotAllowed,
+    #[error("The value is longer than the characteristic allows.")]
+    ValueTooLong,
     #[error("The selected accessory is not present on the server.")]
     AccessoryNotFound,
     #[error("The provided accessory was already added to the server.")]

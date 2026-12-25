@@ -44,26 +44,26 @@ pub struct Characteristic<T: fmt::Debug + Default + Clone + Serialize + Send + S
 
     /// Maximum value for the characteristic, which is only appropriate for characteristics that have a format of `Int`
     /// or `Float`.
-    max_value: Option<T>, // TODO - use this value in `set_value`
+    max_value: Option<T>,
     // Minimum value for the characteristic, which is only appropriate for characteristics that have a format of `Int`
     // or `Float`.
-    min_value: Option<T>, // TODO - use this value in `set_value`
+    min_value: Option<T>,
     /// Minimum step value for the characteristic, which is only appropriate for characteristics that have a format of
     /// ”int” or ”float”. For example, if this were 0.15, the characteris- tic value can be incremented from the min-
     /// imum value in multiples of 0.15. For “float”, the “Value” needs to be rounded on the ac- cessory side to the
     /// closest allowed value per the ”Step Value” (e.g. a value of 10.150001 received on the accessory side with a
     /// ”Step Value” of 0.15 and a ”Minimum Value” of 10.0 needs to be interpreted as 10.15).
-    step_value: Option<T>, // TODO - use this value in `set_value`
+    step_value: Option<T>,
     /// Maximum number of characters if the for- mat is ”string”. If this property is omitted for ”string” formats,
     /// then the default value is 64. The maximum value allowed is 256.
-    max_len: Option<u16>, // TODO - use this value in `set_value`
+    max_len: Option<u16>,
     /// Maximum number of characters if the format is ”data”. If this property is omitted for ”data” formats, then the
     /// default value is 2097152.
-    max_data_len: Option<u32>, // TODO - use this value in `set_value`
+    max_data_len: Option<u32>,
     /// An array of numbers where each element represents a valid value.
-    valid_values: Option<Vec<T>>, // TODO - use this value in `set_value`
+    valid_values: Option<Vec<T>>,
     /// A 2 element array representing the starting value and ending value of the range of valid values.
-    valid_values_range: Option<[T; 2]>, // TODO - use this value in `set_value`
+    valid_values_range: Option<[T; 2]>,
 
     /// Specified TTL in milliseconds the controller requests the accessory to securely execute a write command.
     /// Maximum value of this is 9007199254740991.
@@ -245,19 +245,64 @@ where
         Ok(self.value.clone())
     }
 
-    /// Sets the value of the characteristic.
+    /// Checks a value against the declared limits. A float that is not on a step is accepted: HAP leaves rounding it to
+    /// the accessory, and controllers send such values after converting units.
+    fn check_limits(&self, val: &T) -> Result<()> {
+        let number = |limit: &Option<T>| limit.as_ref().and_then(|limit| json!(limit).as_f64());
+        match json!(val) {
+            serde_json::Value::Number(value) => {
+                let Some(value) = value.as_f64() else {
+                    return Ok(());
+                };
+                let min = number(&self.min_value);
+                if min.is_some_and(|min| value < min) {
+                    return Err(Error::ValueBelowMinValue);
+                }
+                if number(&self.max_value).is_some_and(|max| value > max) {
+                    return Err(Error::ValueAboveMaxValue);
+                }
+                if let Some([low, high]) = &self.valid_values_range {
+                    let below = json!(low).as_f64().is_some_and(|low| value < low);
+                    let above = json!(high).as_f64().is_some_and(|high| value > high);
+                    if below || above {
+                        return Err(Error::ValueNotAllowed);
+                    }
+                }
+                if let Some(valid) = &self.valid_values {
+                    let listed = |valid: &T| json!(valid).as_f64() == Some(value);
+                    if !valid.iter().any(listed) {
+                        return Err(Error::ValueNotAllowed);
+                    }
+                }
+                let step = number(&self.step_value).filter(|step| *step > 0.0);
+                if let Some(step) = step.filter(|_| !matches!(self.format, Format::Float)) {
+                    if (value - min.unwrap_or(0.0)) % step != 0.0 {
+                        return Err(Error::ValueNotAllowed);
+                    }
+                }
+            }
+            serde_json::Value::String(value) => {
+                let too_long = |max| value.chars().count() > usize::from(max);
+                if self.max_len.is_some_and(too_long) {
+                    return Err(Error::ValueTooLong);
+                }
+            }
+            serde_json::Value::Array(value) => {
+                let too_long = |max: u32| value.len() as u64 > u64::from(max);
+                if self.max_data_len.is_some_and(too_long) {
+                    return Err(Error::ValueTooLong);
+                }
+            }
+            _ => {}
+        }
+        Ok(())
+    }
+
+    /// Sets the value, runs the update callbacks and tells subscribed controllers.
+    ///
+    /// Fails, leaving the value as it was, when the new value is outside the limits the characteristic declares.
     pub async fn set_value(&mut self, val: T) -> Result<()> {
-        // TODO - check for min/max on types implementing PartialOrd
-        // if let Some(ref max) = self.inner.try_borrow()?.max_value {
-        //     if &val > max {
-        //         return Err(Error::from_str("value above max_value"));
-        //     }
-        // }
-        // if let Some(ref min) = self.inner.try_borrow()?.min_value {
-        //     if &val < min {
-        //         return Err(Error::from_str("value below min_value"));
-        //     }
-        // }
+        self.check_limits(&val)?;
 
         let old_val = self.value.clone();
         if let Some(ref mut on_update) = self.on_update {
