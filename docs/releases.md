@@ -46,6 +46,15 @@ This is enforced:
 
 ## Files
 
+**Everyone who can use the project can install it from a release, without building it.** So a release has something ready to install for every kind of computer that the project supports, and says how. The source alone is not enough for a program.
+
+| A project that is | Has in every release |
+| --- | --- |
+| A program for certain computers | An archive for each of them, with an installer when it needs more than one file in place |
+| A program that runs anywhere, such as a script or a Python package | One file that runs or installs as it is |
+| A library | The package that the tool of its language installs |
+| A service | A container image as well, when that suits it |
+
 | File | In |
 | --- | --- |
 | `NAME-VERSION-source.tar.gz` | Every release |
@@ -54,7 +63,7 @@ This is enforced:
 | `NAME-VERSION.openapi.json` | A release of an HTTP API ([openapi.md](openapi.md)) |
 | `NAME-VERSION.EXTENSION`, such as `agw-mcp-1.2.3.pyz` | A release with files that run on every computer |
 
-- **Programs** are built side by side, one job for each line of `scripts/release-targets.txt`. `scripts/release-target.sh VERSION TARGET` builds one of them and leaves the archive in `dist/`. A template for a language can bring that script.
+- **Programs** are built side by side, one job for each line of `scripts/release-targets.txt`. It lists every kind of computer that is supported. A repository with programs that lists none is not released, unless it says `none # the reason`. The release stops when an archive is missing. `scripts/release-target.sh VERSION TARGET` builds one of them and leaves the archive in `dist/`. A template for a language can bring that script.
 - **Anything else** is built by `scripts/release-files.sh VERSION`, also in `dist/`.
 - A repository with neither has the source only.
 

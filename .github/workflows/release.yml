@@ -182,6 +182,7 @@ jobs:
           if [ -x scripts/release-files.sh ]; then scripts/release-files.sh "$VERSION"; fi
           mkdir -p dist
           if [ -d "$RUNNER_TEMP/built" ]; then find "$RUNNER_TEMP/built" -type f -exec mv {} dist/ \;; fi
+          python3 .github/release.py verify "$VERSION" dist
           name="${GH_REPO#*/}-$VERSION"
           if [ -f openapi.json ]; then cp openapi.json "dist/$name.openapi.json"; fi
           git archive --format=tar.gz --prefix="$name/" -o "dist/$name-source.tar.gz" HEAD

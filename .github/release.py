@@ -8,6 +8,7 @@
   release.py check --base REV --branch NAME --title TITLE [--body-file FILE]
                                                    Semantic Versioning in a pull request
   release.py targets                               what scripts/release-targets.txt lists, as JSON
+  release.py verify VERSION DIR                    DIR has an archive for every one of them
   release.py --self-test
 
 .github/workflows/release.yml runs these. This file belongs to base-template; change it there (docs/templates.md).
@@ -311,6 +312,39 @@ def targets(text):
     return [line.split("#")[0].strip() for line in text.splitlines() if line.split("#")[0].strip()]
 
 
+def programs(files):
+    """The files of a Rust repository that make a program. Tests, examples and benchmarks are none."""
+    return [f for f in files if re.search(r"(^|/)src/(main\.rs$|bin/)", f)]
+
+
+def chosen_targets(text, made):
+    """The targets of a release. A repository with programs has to choose: a forgotten list means that nobody can install it."""
+    listed = targets(text)
+    if listed == ["none"]:
+        if not re.search(r"^\s*none\s*#\s*\S", text, re.M):
+            raise NotPossible("`none` in scripts/release-targets.txt needs the reason after a `#`")
+        return []
+    if "none" in listed:
+        raise NotPossible("scripts/release-targets.txt says `none` and names targets")
+    if not listed and made:
+        raise NotPossible(f"this repository has programs ({', '.join(made[:3])}), but scripts/release-targets.txt does not say for which computers. "
+                          "List every one that is supported, or write `none # the reason`")
+    return listed
+
+
+def read_targets():
+    path = ROOT / "scripts" / "release-targets.txt"
+    made = programs(git("ls-files").splitlines()) if (ROOT / "Cargo.toml").is_file() else []
+    return chosen_targets(path.read_text(encoding="utf-8") if path.is_file() else "", made)
+
+
+def verify(version, folder):
+    names = [p.name for p in Path(folder).iterdir()]
+    missing = [t for t in read_targets() if not any(f"-{version}-{t}." in n for n in names)]
+    if missing:
+        raise NotPossible(f"the release has no file for {', '.join(missing)}")
+
+
 def self_test():
     def c(kind, breaking=False):
         return ("abc", kind, None, "x", breaking)
@@ -358,6 +392,18 @@ def self_test():
         ("a title above its commits", check_title("feat: x", "", [fix]), []),
     ]
     cases.append(("targets", targets("# a\n\nx86_64-unknown-linux-musl # b\n aarch64-apple-darwin\n"), ["x86_64-unknown-linux-musl", "aarch64-apple-darwin"]))
+    main = ["src/main.rs", "crates/a/src/bin/b.rs"]
+    cases += [
+        ("what makes a program", programs([*main, "src/lib.rs", "examples/main.rs", "tests/x/main.rs", "src/domain.rs"]), main),
+        ("chosen targets", chosen_targets("x86_64-unknown-linux-musl\n", main), ["x86_64-unknown-linux-musl"]),
+        ("none with a reason", chosen_targets("# a\nnone # a tool for ourselves\n", main), []),
+        ("a library needs no list", chosen_targets("", []), []),
+    ]
+    for name, text in (("programs without a list", "# later\n"), ("none without a reason", "none\n"), ("none and a target", "none # x\na-b\n")):
+        try:
+            cases.append((name, chosen_targets(text, main), "refused"))
+        except NotPossible:
+            cases.append((name, "refused", "refused"))
     for bad in ("1.2", "v1.2.3", "01.2.3", "1.2.3+build", "latest"):
         try:
             parse(bad)
@@ -378,6 +424,9 @@ def main():
     sub.add_parser("plan").add_argument("--version", default="")
     sub.add_parser("apply").add_argument("new")
     sub.add_parser("targets")
+    v = sub.add_parser("verify")
+    v.add_argument("version")
+    v.add_argument("folder")
     n = sub.add_parser("notes")
     n.add_argument("version")
     n.add_argument("--files")
@@ -394,8 +443,9 @@ def main():
     if a.command == "plan":
         print("\n".join(f"{k}={v}" for k, v in plan(a.version.strip()).items()))
     elif a.command == "targets":
-        path = ROOT / "scripts" / "release-targets.txt"
-        print(json.dumps(targets(path.read_text(encoding="utf-8")) if path.is_file() else []))
+        print(json.dumps(read_targets()))
+    elif a.command == "verify":
+        verify(a.version, a.folder)
     elif a.command == "apply":
         parse(a.new)
         apply(a.new)
