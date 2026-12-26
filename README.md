@@ -205,6 +205,27 @@ let config = match storage.load_config().await {
 };
 ```
 
+## Pairing and troubleshooting
+
+To try an example, run `cargo run --example lightbulb` on a computer on the same network as your iPhone. In the Home
+app choose Add Accessory, then More Options, pick the accessory and enter the code 111-22-333. Home warns that it is not
+certified; choose Add Anyway.
+
+Each example keeps its settings and pairings in `data/<example name>` under the folder you run it from. In your own
+program, the storage you pass to the server does this.
+
+If Home does not find or cannot reach an accessory:
+
+- Keep the program running: Home shows "No Response" as soon as it stops.
+- Put the phone on the same network as the computer, and turn off a VPN on either while testing.
+- Give every accessory on the network its own `Config::device_id` and `Config::name`. All the examples but the camera
+  share one device ID, so run one of those at a time.
+- On a computer with several network interfaces, set `Config::host` to the address the phone can reach. Only that address
+  is announced.
+- A paired accessory refuses to be added again. To reset it, remove it in Home, stop the program and delete its `data`
+  folder.
+- After 100 wrong setup codes an accessory refuses to pair until it is restarted.
+
 ## Cameras
 
 `IpCameraAccessory` handles HomeKit's side of an IP camera. An application provides the pictures and the video by
