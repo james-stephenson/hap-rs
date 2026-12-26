@@ -83,8 +83,8 @@ async fn main() -> Result<()> {
 
     let handle = server.run_handle();
 
-    // As if someone used a switch on the wall: set the value after the server has started, and controllers that
-    // subscribed are told. This also runs the update callbacks.
+    // As if someone used a switch on the wall: the accessory already has the new state, so publish it. Controllers that
+    // subscribed are told, and no callback runs. `set_value` would act like a write from a controller instead.
     let wall_switch = async {
         let mut on = false;
         loop {
@@ -95,7 +95,7 @@ async fn main() -> Result<()> {
                 .get_mut_service(HapType::Lightbulb)
                 .and_then(|service| service.get_mut_characteristic(HapType::PowerState))
                 .expect("a lightbulb has a power state");
-            power.set_value(Value::Bool(on)).await?;
+            power.publish_value(Value::Bool(on)).await?;
         }
         #[allow(unreachable_code)]
         Ok(())

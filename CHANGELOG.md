@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+`publish_value` reports a state the accessory already has, without running the write callbacks.
+
+Upgrade: a value returned by `on_read` or `on_read_async` no longer runs `on_update`, `on_update_async` or the
+`set_on_change` watcher. If you relied on that, do the work in the read callback itself.
+
 ## 0.3.0 (2026-12-26)
 
 A video doorbell (`VideoDoorbellAccessory`), tested with an iPhone 15 Pro. `Server::stop` shuts a server down cleanly,

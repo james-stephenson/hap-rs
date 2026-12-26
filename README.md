@@ -149,6 +149,10 @@ use hap::{
 lightbulb.lightbulb.power_state.set_value(Value::Bool(true)).await.unwrap();
 ```
 
+`set_value` acts like a write from a controller and runs the update callbacks. To report a state the accessory already
+has, for example after someone used a switch on the wall, use `publish_value`. It tells controllers and runs no callback,
+so a callback that sends commands to hardware does not send them again.
+
 ### Interacting with accessories added to the server
 
 `Server::add_accessory` returns a pointer to the accessory that can be used like this:
