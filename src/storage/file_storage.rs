@@ -23,7 +23,9 @@ pub struct FileStorage {
 impl FileStorage {
     /// Creates a new [`FileStorage`](FileStorage).
     pub async fn new<D: AsRef<OsStr> + ?Sized>(dir: &D) -> Result<Self> {
-        let dir_path = Path::new(dir).to_path_buf();
+        // Absolute, because listed files are read again by their full path: joining a relative directory to that path
+        // would repeat it.
+        let dir_path = std::path::absolute(Path::new(dir))?;
         let dir_path = spawn_blocking(move || -> Result<PathBuf> {
             fs::create_dir_all(&dir_path)?;
 
@@ -249,6 +251,26 @@ mod tests {
     use super::*;
 
     use crate::{BonjourStatusFlag, pairing::Permissions};
+
+    /// Pairings can be listed whether the directory was given relative or absolute (#132).
+    #[tokio::test]
+    async fn pairings_are_listed_from_a_relative_or_absolute_directory() {
+        let relative = format!("target/hap-list-{}", std::process::id());
+        let absolute = std::env::temp_dir().join(format!("hap-list-{}", std::process::id()));
+
+        for dir in [PathBuf::from(&relative), absolute] {
+            let _ = fs::remove_dir_all(&dir);
+            let mut storage = FileStorage::new(&dir).await.unwrap();
+            let pairing = Pairing::new(uuid::Uuid::new_v4(), Permissions::Admin, [1; 32]);
+            storage.save_pairing(&pairing).await.unwrap();
+
+            let listed = storage.list_pairings().await.unwrap();
+
+            assert_eq!(listed.len(), 1, "{}", dir.display());
+            assert_eq!(listed[0].id, pairing.id);
+            fs::remove_dir_all(&dir).unwrap();
+        }
+    }
 
     /// Ensure we can write a [`Config`](Config), then a shorter one, without corrupting data.
     #[tokio::test]
