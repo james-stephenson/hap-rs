@@ -1228,6 +1228,21 @@ mod tests {
         assert!(calls.lock().unwrap().is_empty());
     }
 
+    /// The generated types wrap `Characteristic` and have to pass the method through (#164).
+    #[tokio::test]
+    async fn a_built_in_characteristic_publishes() {
+        let mut power = power_state::PowerStateCharacteristic::new(1, 1);
+
+        HapCharacteristic::publish_value(&mut power, json!(true))
+            .await
+            .unwrap();
+
+        assert_eq!(
+            HapCharacteristic::get_value(&mut power).await.unwrap(),
+            json!(true)
+        );
+    }
+
     #[test]
     fn test_json_serialization() {
         let characteristic = Characteristic::<u16> {
