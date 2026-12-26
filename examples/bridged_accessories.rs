@@ -5,13 +5,15 @@
 use std::time::Duration;
 
 use hap::{
-    Config, MacAddress, Pin, Result,
+    Config, HapType, MacAddress, Pin, Result,
     accessory::{
         AccessoryCategory, AccessoryInformation, bridge::BridgeAccessory,
         lightbulb::LightbulbAccessory, lock::LockAccessory, outlet::OutletAccessory,
         switch::SwitchAccessory, thermostat::ThermostatAccessory,
     },
     characteristic::CharacteristicCallbacks,
+    futures::{StreamExt, channel::mpsc},
+    serde_json::json,
     server::{IpServer, Server},
     storage::{FileStorage, Storage},
 };
@@ -33,8 +35,29 @@ async fn main() -> Result<()> {
     let mut lightbulb = LightbulbAccessory::new(2, named("Lightbulb"))?;
     let outlet = OutletAccessory::new(3, named("Outlet"))?;
     let switch = SwitchAccessory::new(4, named("Switch"))?;
-    let thermostat = ThermostatAccessory::new(5, named("Thermostat"))?;
-    let lock = LockAccessory::new(6, named("Lock"))?;
+    let mut thermostat = ThermostatAccessory::new(5, named("Thermostat"))?;
+    let mut lock = LockAccessory::new(6, named("Lock"))?;
+
+    // Home sets a target and waits for the current state to follow. A callback cannot reach another characteristic of
+    // its accessory, so each new target is passed on to a task below. A real accessory reports its current state once
+    // the hardware has moved.
+    let (reached, mut targets) = mpsc::unbounded();
+    let to_lock = reached.clone();
+    lock.lock_mechanism
+        .lock_target_state
+        .on_update(Some(move |_: &u8, target: &u8| {
+            to_lock.unbounded_send((HapType::LockCurrentState, *target))?;
+            Ok(())
+        }));
+    thermostat
+        .thermostat
+        .target_heating_cooling_state
+        .on_update(Some(move |_: &u8, target: &u8| {
+            // "Auto" is a target only: currently it is heating or cooling.
+            let current = if *target == 3 { 1 } else { *target };
+            reached.unbounded_send((HapType::CurrentHeatingCoolingState, current))?;
+            Ok(())
+        }));
 
     lightbulb
         .lightbulb
@@ -69,8 +92,25 @@ async fn main() -> Result<()> {
     server.add_accessory(lightbulb).await?;
     server.add_accessory(outlet).await?;
     server.add_accessory(switch).await?;
-    server.add_accessory(thermostat).await?;
-    server.add_accessory(lock).await?;
+    let thermostat = server.add_accessory(thermostat).await?;
+    let lock = server.add_accessory(lock).await?;
+
+    let report = async {
+        while let Some((characteristic, value)) = targets.next().await {
+            let (accessory, service) = match characteristic {
+                HapType::LockCurrentState => (&lock, HapType::LockMechanism),
+                _ => (&thermostat, HapType::Thermostat),
+            };
+            let mut accessory = accessory.lock().await;
+            accessory
+                .get_mut_service(service)
+                .and_then(|service| service.get_mut_characteristic(characteristic))
+                .expect("the accessory has a current state")
+                .set_value(json!(value))
+                .await?;
+        }
+        Ok(())
+    };
 
     let handle = server.run_handle();
 
@@ -87,6 +127,6 @@ async fn main() -> Result<()> {
         Ok(())
     };
 
-    futures::try_join!(handle, changes)?;
+    futures::try_join!(handle, changes, report)?;
     Ok(())
 }
