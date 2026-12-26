@@ -166,6 +166,7 @@ impl AccessoryDatabase {
             aid: write_object.aid,
             iid: write_object.iid,
             status: 0,
+            value: None,
         };
 
         'l: for accessory in self.accessories.iter_mut() {
@@ -234,6 +235,10 @@ impl AccessoryDatabase {
                         }
                     }
                 }
+                // Read after the accessory has acted, which is where it sets its answer.
+                if written && result_object.status == 0 && write_object.r == Some(true) {
+                    result_object.value = write_response(&mut **a, write_object.iid)?;
+                }
                 break 'l;
             }
         }
@@ -255,6 +260,23 @@ impl AccessoryDatabase {
 
         Ok(serde_json::to_vec(&json)?)
     }
+}
+
+/// The stored value of a characteristic that permits a write response, as it is sent. No read callback runs.
+fn write_response(accessory: &mut dyn HapAccessory, iid: u64) -> Result<Option<serde_json::Value>> {
+    for service in accessory.get_mut_services() {
+        for characteristic in service.get_mut_characteristics() {
+            if characteristic.get_id() == iid {
+                if !characteristic.get_perms().contains(&Perm::WriteResponse) {
+                    return Ok(None);
+                }
+                return Ok(serde_json::to_value(&*characteristic)?
+                    .get("value")
+                    .cloned());
+            }
+        }
+    }
+    Ok(None)
 }
 
 #[cfg(test)]
