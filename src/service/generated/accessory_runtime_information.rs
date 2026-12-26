@@ -54,13 +54,13 @@ impl AccessoryRuntimeInformationService {
         Self {
             id,
             hap_type: HapType::AccessoryRuntimeInformation,
-			ping: PingCharacteristic::new(id + 1 + 0, accessory_id),
-			activity_interval: Some(ActivityIntervalCharacteristic::new(id + 1 + 0 + 1, accessory_id)),
-			connection_health_monitor: Some(ConnectionHealthMonitorCharacteristic::new(id + 1 + 1 + 1, accessory_id)),
-			heart_beat: Some(HeartBeatCharacteristic::new(id + 1 + 2 + 1, accessory_id)),
-			selected_session_keep_alive_configuration_list: Some(SelectedSessionKeepAliveConfigurationListCharacteristic::new(id + 1 + 3 + 1, accessory_id)),
-			sleep_interval: Some(SleepIntervalCharacteristic::new(id + 1 + 4 + 1, accessory_id)),
-			supported_session_keep_alive_configuration_list: Some(SupportedSessionKeepAliveConfigurationListCharacteristic::new(id + 1 + 5 + 1, accessory_id)),
+			ping: PingCharacteristic::new(id + 1, accessory_id),
+			activity_interval: Some(ActivityIntervalCharacteristic::new(id + 2, accessory_id)),
+			connection_health_monitor: Some(ConnectionHealthMonitorCharacteristic::new(id + 3, accessory_id)),
+			heart_beat: Some(HeartBeatCharacteristic::new(id + 4, accessory_id)),
+			selected_session_keep_alive_configuration_list: Some(SelectedSessionKeepAliveConfigurationListCharacteristic::new(id + 5, accessory_id)),
+			sleep_interval: Some(SleepIntervalCharacteristic::new(id + 6, accessory_id)),
+			supported_session_keep_alive_configuration_list: Some(SupportedSessionKeepAliveConfigurationListCharacteristic::new(id + 7, accessory_id)),
 			..Default::default()
         }
     }
@@ -108,21 +108,15 @@ impl HapService for AccessoryRuntimeInformationService {
     }
 
     fn get_characteristic(&self, hap_type: HapType) -> Option<&dyn HapCharacteristic> {
-        for characteristic in self.get_characteristics() {
-            if characteristic.get_type() == hap_type {
-                return Some(characteristic);
-            }
-        }
-        None
+        self.get_characteristics()
+            .into_iter()
+            .find(|characteristic| characteristic.get_type() == hap_type)
     }
 
     fn get_mut_characteristic(&mut self, hap_type: HapType) -> Option<&mut dyn HapCharacteristic> {
-        for characteristic in self.get_mut_characteristics() {
-            if characteristic.get_type() == hap_type {
-                return Some(characteristic);
-            }
-        }
-        None
+        self.get_mut_characteristics()
+            .into_iter()
+            .find(|characteristic| characteristic.get_type() == hap_type)
     }
 
     fn get_characteristics(&self) -> Vec<&dyn HapCharacteristic> {

@@ -51,12 +51,12 @@ impl CameraRecordingManagementService {
         Self {
             id,
             hap_type: HapType::CameraRecordingManagement,
-			active: ActiveCharacteristic::new(id + 1 + 0, accessory_id),
-			recording_audio_active: Some(RecordingAudioActiveCharacteristic::new(id + 1 + 0 + 1, accessory_id)),
-			selected_camera_recording_configuration: Some(SelectedCameraRecordingConfigurationCharacteristic::new(id + 1 + 1 + 1, accessory_id)),
-			supported_audio_recording_configuration: Some(SupportedAudioRecordingConfigurationCharacteristic::new(id + 1 + 2 + 1, accessory_id)),
-			supported_camera_recording_configuration: Some(SupportedCameraRecordingConfigurationCharacteristic::new(id + 1 + 3 + 1, accessory_id)),
-			supported_video_recording_configuration: Some(SupportedVideoRecordingConfigurationCharacteristic::new(id + 1 + 4 + 1, accessory_id)),
+			active: ActiveCharacteristic::new(id + 1, accessory_id),
+			recording_audio_active: Some(RecordingAudioActiveCharacteristic::new(id + 2, accessory_id)),
+			selected_camera_recording_configuration: Some(SelectedCameraRecordingConfigurationCharacteristic::new(id + 3, accessory_id)),
+			supported_audio_recording_configuration: Some(SupportedAudioRecordingConfigurationCharacteristic::new(id + 4, accessory_id)),
+			supported_camera_recording_configuration: Some(SupportedCameraRecordingConfigurationCharacteristic::new(id + 5, accessory_id)),
+			supported_video_recording_configuration: Some(SupportedVideoRecordingConfigurationCharacteristic::new(id + 6, accessory_id)),
 			..Default::default()
         }
     }
@@ -104,21 +104,15 @@ impl HapService for CameraRecordingManagementService {
     }
 
     fn get_characteristic(&self, hap_type: HapType) -> Option<&dyn HapCharacteristic> {
-        for characteristic in self.get_characteristics() {
-            if characteristic.get_type() == hap_type {
-                return Some(characteristic);
-            }
-        }
-        None
+        self.get_characteristics()
+            .into_iter()
+            .find(|characteristic| characteristic.get_type() == hap_type)
     }
 
     fn get_mut_characteristic(&mut self, hap_type: HapType) -> Option<&mut dyn HapCharacteristic> {
-        for characteristic in self.get_mut_characteristics() {
-            if characteristic.get_type() == hap_type {
-                return Some(characteristic);
-            }
-        }
-        None
+        self.get_mut_characteristics()
+            .into_iter()
+            .find(|characteristic| characteristic.get_type() == hap_type)
     }
 
     fn get_characteristics(&self) -> Vec<&dyn HapCharacteristic> {

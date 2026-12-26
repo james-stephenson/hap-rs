@@ -50,7 +50,6 @@ pub struct Config {
     /// Pairing Identifier. Must be a unique random number generated at every factory reset and must persist across
     /// reboots.
     pub device_id: MacAddress, // Bonjour: id
-    ///
     pub device_ed25519_keypair: Ed25519Keypair,
     /// Current configuration number. Is updated when an accessory, service, or characteristic is added or removed on
     /// the accessory server. Accessories must increment the config number after a firmware update.
@@ -81,7 +80,7 @@ impl Config {
         [
             format!("c#={}", self.configuration_number),
             format!("ff={}", self.feature_flag as u8),
-            format!("id={}", self.device_id.to_string()),
+            format!("id={}", self.device_id),
             format!("md={}", self.name),
             format!("pv={}", self.protocol_version),
             format!("s#={}", self.state_number),
@@ -114,7 +113,7 @@ impl Default for Config {
 
 /// Generates a random MAC address.
 fn generate_random_mac_address() -> MacAddress {
-    let eui: [u8; 6] = random::<[u8; 6]>().into();
+    let eui: [u8; 6] = random::<[u8; 6]>();
     MacAddress::from(eui)
 }
 

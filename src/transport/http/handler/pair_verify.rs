@@ -229,24 +229,24 @@ async fn handle_finish(
             )?;
 
             let sub_tlv = tlv::decode(&decrypted_data)?;
-            debug!("received sub-TLV: {:?}", &sub_tlv);
+            debug!("received sub-TLV: {:?}", sub_tlv);
             let device_pairing_id = sub_tlv
                 .get(&(Type::Identifier as u8))
                 .ok_or(tlv::Error::Unknown)?;
-            debug!("raw device pairing ID: {:?}", &device_pairing_id);
+            debug!("raw device pairing ID: {:?}", device_pairing_id);
 
             let sig = sub_tlv
                 .get(&(Type::Signature as u8))
                 .ok_or(tlv::Error::Unknown)?
                 .as_slice();
-            let device_signature = ed25519_dalek::Signature::from_slice(&sig)?;
-            debug!("device signature: {:?}", &device_signature);
+            let device_signature = ed25519_dalek::Signature::from_slice(sig)?;
+            debug!("device signature: {:?}", device_signature);
 
             let uuid_str = str::from_utf8(device_pairing_id)?;
             let pairing_uuid = Uuid::parse_str(uuid_str)?;
-            debug!("device pairing UUID: {:?}", &pairing_uuid);
+            debug!("device pairing UUID: {:?}", pairing_uuid);
             let pairing = storage.lock().await.load_pairing(&pairing_uuid).await?;
-            debug!("loaded pairing: {:?}", &pairing);
+            debug!("loaded pairing: {:?}", pairing);
 
             let mut device_info: Vec<u8> = Vec::new();
             device_info.extend(session.a_pub.as_bytes());

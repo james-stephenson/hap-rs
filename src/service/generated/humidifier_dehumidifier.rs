@@ -66,17 +66,17 @@ impl HumidifierDehumidifierService {
         Self {
             id,
             hap_type: HapType::HumidifierDehumidifier,
-			active: ActiveCharacteristic::new(id + 1 + 0, accessory_id),
-			current_humidifier_dehumidifier_state: CurrentHumidifierDehumidifierStateCharacteristic::new(id + 1 + 1, accessory_id),
-			target_humidifier_dehumidifier_state: TargetHumidifierDehumidifierStateCharacteristic::new(id + 1 + 2, accessory_id),
-			current_relative_humidity: CurrentRelativeHumidityCharacteristic::new(id + 1 + 3, accessory_id),
-			lock_physical_controls: Some(LockPhysicalControlsCharacteristic::new(id + 1 + 0 + 4, accessory_id)),
-			name: Some(NameCharacteristic::new(id + 1 + 1 + 4, accessory_id)),
-			relative_humidity_dehumidifier_threshold: Some(RelativeHumidityDehumidifierThresholdCharacteristic::new(id + 1 + 2 + 4, accessory_id)),
-			relative_humidity_humidifier_threshold: Some(RelativeHumidityHumidifierThresholdCharacteristic::new(id + 1 + 3 + 4, accessory_id)),
-			rotation_speed: Some(RotationSpeedCharacteristic::new(id + 1 + 4 + 4, accessory_id)),
-			swing_mode: Some(SwingModeCharacteristic::new(id + 1 + 5 + 4, accessory_id)),
-			current_water_level: Some(CurrentWaterLevelCharacteristic::new(id + 1 + 6 + 4, accessory_id)),
+			active: ActiveCharacteristic::new(id + 1, accessory_id),
+			current_humidifier_dehumidifier_state: CurrentHumidifierDehumidifierStateCharacteristic::new(id + 2, accessory_id),
+			target_humidifier_dehumidifier_state: TargetHumidifierDehumidifierStateCharacteristic::new(id + 3, accessory_id),
+			current_relative_humidity: CurrentRelativeHumidityCharacteristic::new(id + 4, accessory_id),
+			lock_physical_controls: Some(LockPhysicalControlsCharacteristic::new(id + 5, accessory_id)),
+			name: Some(NameCharacteristic::new(id + 6, accessory_id)),
+			relative_humidity_dehumidifier_threshold: Some(RelativeHumidityDehumidifierThresholdCharacteristic::new(id + 7, accessory_id)),
+			relative_humidity_humidifier_threshold: Some(RelativeHumidityHumidifierThresholdCharacteristic::new(id + 8, accessory_id)),
+			rotation_speed: Some(RotationSpeedCharacteristic::new(id + 9, accessory_id)),
+			swing_mode: Some(SwingModeCharacteristic::new(id + 10, accessory_id)),
+			current_water_level: Some(CurrentWaterLevelCharacteristic::new(id + 11, accessory_id)),
 			..Default::default()
         }
     }
@@ -124,21 +124,15 @@ impl HapService for HumidifierDehumidifierService {
     }
 
     fn get_characteristic(&self, hap_type: HapType) -> Option<&dyn HapCharacteristic> {
-        for characteristic in self.get_characteristics() {
-            if characteristic.get_type() == hap_type {
-                return Some(characteristic);
-            }
-        }
-        None
+        self.get_characteristics()
+            .into_iter()
+            .find(|characteristic| characteristic.get_type() == hap_type)
     }
 
     fn get_mut_characteristic(&mut self, hap_type: HapType) -> Option<&mut dyn HapCharacteristic> {
-        for characteristic in self.get_mut_characteristics() {
-            if characteristic.get_type() == hap_type {
-                return Some(characteristic);
-            }
-        }
-        None
+        self.get_mut_characteristics()
+            .into_iter()
+            .find(|characteristic| characteristic.get_type() == hap_type)
     }
 
     fn get_characteristics(&self) -> Vec<&dyn HapCharacteristic> {

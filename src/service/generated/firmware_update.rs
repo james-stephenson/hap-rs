@@ -51,12 +51,12 @@ impl FirmwareUpdateService {
         Self {
             id,
             hap_type: HapType::FirmwareUpdate,
-			firmware_update_readiness: FirmwareUpdateReadinessCharacteristic::new(id + 1 + 0, accessory_id),
-			firmware_update_status: FirmwareUpdateStatusCharacteristic::new(id + 1 + 1, accessory_id),
-			firmware_update_protocol_list: Some(FirmwareUpdateProtocolListCharacteristic::new(id + 1 + 0 + 2, accessory_id)),
-			matter_firmware_update_status: Some(MatterFirmwareUpdateStatusCharacteristic::new(id + 1 + 1 + 2, accessory_id)),
-			staged_firmware_version: Some(StagedFirmwareVersionCharacteristic::new(id + 1 + 2 + 2, accessory_id)),
-			supported_firmware_update_configuration: Some(SupportedFirmwareUpdateConfigurationCharacteristic::new(id + 1 + 3 + 2, accessory_id)),
+			firmware_update_readiness: FirmwareUpdateReadinessCharacteristic::new(id + 1, accessory_id),
+			firmware_update_status: FirmwareUpdateStatusCharacteristic::new(id + 2, accessory_id),
+			firmware_update_protocol_list: Some(FirmwareUpdateProtocolListCharacteristic::new(id + 3, accessory_id)),
+			matter_firmware_update_status: Some(MatterFirmwareUpdateStatusCharacteristic::new(id + 4, accessory_id)),
+			staged_firmware_version: Some(StagedFirmwareVersionCharacteristic::new(id + 5, accessory_id)),
+			supported_firmware_update_configuration: Some(SupportedFirmwareUpdateConfigurationCharacteristic::new(id + 6, accessory_id)),
 			..Default::default()
         }
     }
@@ -104,21 +104,15 @@ impl HapService for FirmwareUpdateService {
     }
 
     fn get_characteristic(&self, hap_type: HapType) -> Option<&dyn HapCharacteristic> {
-        for characteristic in self.get_characteristics() {
-            if characteristic.get_type() == hap_type {
-                return Some(characteristic);
-            }
-        }
-        None
+        self.get_characteristics()
+            .into_iter()
+            .find(|characteristic| characteristic.get_type() == hap_type)
     }
 
     fn get_mut_characteristic(&mut self, hap_type: HapType) -> Option<&mut dyn HapCharacteristic> {
-        for characteristic in self.get_mut_characteristics() {
-            if characteristic.get_type() == hap_type {
-                return Some(characteristic);
-            }
-        }
-        None
+        self.get_mut_characteristics()
+            .into_iter()
+            .find(|characteristic| characteristic.get_type() == hap_type)
     }
 
     fn get_characteristics(&self) -> Vec<&dyn HapCharacteristic> {

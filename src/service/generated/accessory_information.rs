@@ -75,20 +75,20 @@ impl AccessoryInformationService {
         Self {
             id,
             hap_type: HapType::AccessoryInformation,
-			identify: IdentifyCharacteristic::new(id + 1 + 0, accessory_id),
-			manufacturer: ManufacturerCharacteristic::new(id + 1 + 1, accessory_id),
-			model: ModelCharacteristic::new(id + 1 + 2, accessory_id),
-			name: NameCharacteristic::new(id + 1 + 3, accessory_id),
-			serial_number: SerialNumberCharacteristic::new(id + 1 + 4, accessory_id),
-			accessory_flags: Some(AccessoryFlagsCharacteristic::new(id + 1 + 0 + 5, accessory_id)),
-			application_matching_identifier: Some(ApplicationMatchingIdentifierCharacteristic::new(id + 1 + 1 + 5, accessory_id)),
-			configured_name: Some(ConfiguredNameCharacteristic::new(id + 1 + 2 + 5, accessory_id)),
-			matter_firmware_revision_number: Some(MatterFirmwareRevisionNumberCharacteristic::new(id + 1 + 3 + 5, accessory_id)),
-			firmware_revision: Some(FirmwareRevisionCharacteristic::new(id + 1 + 4 + 5, accessory_id)),
-			hardware_finish: Some(HardwareFinishCharacteristic::new(id + 1 + 5 + 5, accessory_id)),
-			hardware_revision: Some(HardwareRevisionCharacteristic::new(id + 1 + 6 + 5, accessory_id)),
-			product_data: Some(ProductDataCharacteristic::new(id + 1 + 7 + 5, accessory_id)),
-			software_revision: Some(SoftwareRevisionCharacteristic::new(id + 1 + 8 + 5, accessory_id)),
+			identify: IdentifyCharacteristic::new(id + 1, accessory_id),
+			manufacturer: ManufacturerCharacteristic::new(id + 2, accessory_id),
+			model: ModelCharacteristic::new(id + 3, accessory_id),
+			name: NameCharacteristic::new(id + 4, accessory_id),
+			serial_number: SerialNumberCharacteristic::new(id + 5, accessory_id),
+			accessory_flags: Some(AccessoryFlagsCharacteristic::new(id + 6, accessory_id)),
+			application_matching_identifier: Some(ApplicationMatchingIdentifierCharacteristic::new(id + 7, accessory_id)),
+			configured_name: Some(ConfiguredNameCharacteristic::new(id + 8, accessory_id)),
+			matter_firmware_revision_number: Some(MatterFirmwareRevisionNumberCharacteristic::new(id + 9, accessory_id)),
+			firmware_revision: Some(FirmwareRevisionCharacteristic::new(id + 10, accessory_id)),
+			hardware_finish: Some(HardwareFinishCharacteristic::new(id + 11, accessory_id)),
+			hardware_revision: Some(HardwareRevisionCharacteristic::new(id + 12, accessory_id)),
+			product_data: Some(ProductDataCharacteristic::new(id + 13, accessory_id)),
+			software_revision: Some(SoftwareRevisionCharacteristic::new(id + 14, accessory_id)),
 			..Default::default()
         }
     }
@@ -136,21 +136,15 @@ impl HapService for AccessoryInformationService {
     }
 
     fn get_characteristic(&self, hap_type: HapType) -> Option<&dyn HapCharacteristic> {
-        for characteristic in self.get_characteristics() {
-            if characteristic.get_type() == hap_type {
-                return Some(characteristic);
-            }
-        }
-        None
+        self.get_characteristics()
+            .into_iter()
+            .find(|characteristic| characteristic.get_type() == hap_type)
     }
 
     fn get_mut_characteristic(&mut self, hap_type: HapType) -> Option<&mut dyn HapCharacteristic> {
-        for characteristic in self.get_mut_characteristics() {
-            if characteristic.get_type() == hap_type {
-                return Some(characteristic);
-            }
-        }
-        None
+        self.get_mut_characteristics()
+            .into_iter()
+            .find(|characteristic| characteristic.get_type() == hap_type)
     }
 
     fn get_characteristics(&self) -> Vec<&dyn HapCharacteristic> {

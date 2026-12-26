@@ -61,6 +61,7 @@ struct Api {
 }
 
 impl Api {
+    #[allow(clippy::too_many_arguments)] // what every handler is given
     fn new(
         controller_id: pointer::ControllerId,
         event_subscriptions: pointer::EventSubscriptions,
@@ -289,7 +290,7 @@ impl Server {
             let socket_addr = SocketAddr::new(config_lock.host, config_lock.port);
             drop(config_lock);
 
-            info!("binding TCP listener on {}", &socket_addr);
+            info!("binding TCP listener on {}", socket_addr);
             let listener = TcpListener::bind(socket_addr).await?;
 
             mdns_responder.lock().await.update_records().await;

@@ -65,7 +65,7 @@ impl StreamWrapper {
                 let r_len = incoming.len();
                 self.incoming_buf.extend_from_slice(&incoming);
 
-                debug!("received {} Bytes on incoming TCP stream receiver", &r_len);
+                debug!("received {} Bytes on incoming TCP stream receiver", r_len);
 
                 Poll::Ready(r_len)
             }
@@ -128,7 +128,7 @@ impl AsyncWrite for StreamWrapper {
         stream_wrapper
             .outgoing_sender
             .unbounded_send(buf.to_vec())
-            .map_err(|_| io::Error::new(io::ErrorKind::Other, "couldn't write"))?;
+            .map_err(|_| io::Error::other("couldn't write"))?;
 
         if let Some(waker) = stream_wrapper
             .outgoing_waker
@@ -149,7 +149,7 @@ impl AsyncWrite for StreamWrapper {
 
         let w_len = buf.len();
 
-        debug!("wrote {} Bytes to outgoing TCP stream sender", &w_len);
+        debug!("wrote {} Bytes to outgoing TCP stream sender", w_len);
 
         Poll::Ready(Ok(w_len))
     }
@@ -204,6 +204,7 @@ pub struct EncryptedStream {
 }
 
 impl EncryptedStream {
+    #[allow(clippy::type_complexity)] // the parts of one new stream
     pub fn new(
         stream: TcpStream,
     ) -> (
@@ -276,7 +277,7 @@ impl EncryptedStream {
         for part in data.chunks(FRAME_DATA_MAX_LEN) {
             let (aad, encrypted, auth_tag) =
                 encrypt_chunk(&shared_secret, part, &mut self.encrypt_count)
-                    .map_err(|_| io::Error::new(ErrorKind::Other, "encryption failed"))?;
+                    .map_err(|_| io::Error::other("encryption failed"))?;
             self.unsent.extend_from_slice(&aad);
             self.unsent.extend_from_slice(&encrypted);
             self.unsent.extend_from_slice(&auth_tag);
@@ -366,16 +367,14 @@ impl EncryptedStream {
                 Poll::Ready(Ok(())) => {
                     let data_filled = data.filled();
 
-                    if data_filled.len() == 0 {
+                    if data_filled.is_empty() {
                         return Poll::Ready(Ok(()));
                     }
 
                     encrypted_stream
                         .incoming_sender
                         .unbounded_send(data_filled.to_vec())
-                        .map_err(|_| {
-                            io::Error::new(io::ErrorKind::Other, "couldn't send incoming data")
-                        })?;
+                        .map_err(|_| io::Error::other("couldn't send incoming data"))?;
 
                     data.clear();
                 }
@@ -510,7 +509,7 @@ fn decrypt_chunk(
         GenericArray::from_slice(&nonce).as_0_14(),
         aad,
         &mut buffer,
-        GenericArray::from_slice(&auth_tag).as_0_14(),
+        GenericArray::from_slice(auth_tag).as_0_14(),
     )?;
 
     Ok(buffer)
@@ -523,7 +522,7 @@ fn encrypt_chunk(
 ) -> Result<([u8; 2], Vec<u8>, [u8; 16])> {
     let write_key = compute_write_key(shared_secret)?;
     let chachakey = GenericArray::from_slice(&write_key);
-    let aead = ChaCha20Poly1305::new(&chachakey.as_0_14());
+    let aead = ChaCha20Poly1305::new(chachakey.as_0_14());
 
     let mut nonce = vec![0; 4];
     let mut suffix = vec![0; 8];

@@ -60,15 +60,15 @@ impl LockManagementService {
         Self {
             id,
             hap_type: HapType::LockManagement,
-			lock_control_point: LockControlPointCharacteristic::new(id + 1 + 0, accessory_id),
-			version: VersionCharacteristic::new(id + 1 + 1, accessory_id),
-			administrator_only_access: Some(AdministratorOnlyAccessCharacteristic::new(id + 1 + 0 + 2, accessory_id)),
-			audio_feedback: Some(AudioFeedbackCharacteristic::new(id + 1 + 1 + 2, accessory_id)),
-			current_door_state: Some(CurrentDoorStateCharacteristic::new(id + 1 + 2 + 2, accessory_id)),
-			lock_management_auto_security_timeout: Some(LockManagementAutoSecurityTimeoutCharacteristic::new(id + 1 + 3 + 2, accessory_id)),
-			lock_last_known_action: Some(LockLastKnownActionCharacteristic::new(id + 1 + 4 + 2, accessory_id)),
-			logs: Some(LogsCharacteristic::new(id + 1 + 5 + 2, accessory_id)),
-			motion_detected: Some(MotionDetectedCharacteristic::new(id + 1 + 6 + 2, accessory_id)),
+			lock_control_point: LockControlPointCharacteristic::new(id + 1, accessory_id),
+			version: VersionCharacteristic::new(id + 2, accessory_id),
+			administrator_only_access: Some(AdministratorOnlyAccessCharacteristic::new(id + 3, accessory_id)),
+			audio_feedback: Some(AudioFeedbackCharacteristic::new(id + 4, accessory_id)),
+			current_door_state: Some(CurrentDoorStateCharacteristic::new(id + 5, accessory_id)),
+			lock_management_auto_security_timeout: Some(LockManagementAutoSecurityTimeoutCharacteristic::new(id + 6, accessory_id)),
+			lock_last_known_action: Some(LockLastKnownActionCharacteristic::new(id + 7, accessory_id)),
+			logs: Some(LogsCharacteristic::new(id + 8, accessory_id)),
+			motion_detected: Some(MotionDetectedCharacteristic::new(id + 9, accessory_id)),
 			..Default::default()
         }
     }
@@ -116,21 +116,15 @@ impl HapService for LockManagementService {
     }
 
     fn get_characteristic(&self, hap_type: HapType) -> Option<&dyn HapCharacteristic> {
-        for characteristic in self.get_characteristics() {
-            if characteristic.get_type() == hap_type {
-                return Some(characteristic);
-            }
-        }
-        None
+        self.get_characteristics()
+            .into_iter()
+            .find(|characteristic| characteristic.get_type() == hap_type)
     }
 
     fn get_mut_characteristic(&mut self, hap_type: HapType) -> Option<&mut dyn HapCharacteristic> {
-        for characteristic in self.get_mut_characteristics() {
-            if characteristic.get_type() == hap_type {
-                return Some(characteristic);
-            }
-        }
-        None
+        self.get_mut_characteristics()
+            .into_iter()
+            .find(|characteristic| characteristic.get_type() == hap_type)
     }
 
     fn get_characteristics(&self) -> Vec<&dyn HapCharacteristic> {

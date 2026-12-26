@@ -10,8 +10,9 @@ use uuid::Uuid;
 use crate::Error;
 
 /// HAP service and characteristic type representation.
-#[derive(Debug, Copy, Clone, Eq, PartialEq, Hash)]
+#[derive(Debug, Default, Copy, Clone, Eq, PartialEq, Hash)]
 pub enum HapType {
+    #[default]
     Unknown,
     Custom(Uuid),
 	AccessCodeControlPoint,
@@ -329,6 +330,7 @@ pub enum HapType {
 	WindowCovering,
 }
 
+#[allow(clippy::to_string_trait_impl)] // public since upstream; replacing it would break users
 impl ToString for HapType {
     fn to_string(&self) -> String {
         match self {
@@ -979,9 +981,6 @@ impl FromStr for HapType {
     }
 }
 
-impl Default for HapType {
-    fn default() -> HapType { HapType::Unknown }
-}
 
 impl<'de> Deserialize<'de> for HapType {
     fn deserialize<D>(deserializer: D) -> Result<HapType, D::Error>
