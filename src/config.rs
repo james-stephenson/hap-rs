@@ -134,7 +134,7 @@ fn get_local_ip() -> IpAddr {
 
 /// The name and address of every network interface.
 fn interfaces() -> Vec<(String, IpAddr)> {
-    get_if_addrs::get_if_addrs()
+    if_addrs::get_if_addrs()
         .unwrap_or_default()
         .into_iter()
         .map(|interface| {
