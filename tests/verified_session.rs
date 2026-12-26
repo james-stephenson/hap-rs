@@ -58,7 +58,28 @@ fn runtime() -> &'static tokio::runtime::Runtime {
     })
 }
 
+/// Keeps the errors that the TLV conversions log.
+struct TlvErrors(std::sync::Mutex<Vec<String>>);
+
+impl log::Log for TlvErrors {
+    fn enabled(&self, metadata: &log::Metadata) -> bool {
+        metadata.level() == log::Level::Error && metadata.target() == "hap::tlv"
+    }
+
+    fn log(&self, record: &log::Record) {
+        if self.enabled(record.metadata()) {
+            self.0.lock().unwrap().push(record.args().to_string());
+        }
+    }
+
+    fn flush(&self) {}
+}
+
+static TLV_ERRORS: TlvErrors = TlvErrors(std::sync::Mutex::new(Vec::new()));
+
 struct TestServer {
+    /// The storage directory.
+    dir: std::path::PathBuf,
     /// What the streaming camera's application was asked to do.
     log: Log,
     stream: StreamIds,
@@ -123,6 +144,7 @@ fn start_server(name: &str, paired: bool) -> TestServer {
         tokio::spawn(async move { server.run_handle().await.unwrap() });
         tokio::time::sleep(Duration::from_millis(500)).await;
         TestServer {
+            dir,
             port,
             writes,
             power,
@@ -206,6 +228,28 @@ impl Conn {
     }
 
     fn verified_as(server: &TestServer, id: &str, long_term_key: [u8; 32]) -> Conn {
+        let (mut conn, m4, shared) = Conn::pair_verify(server, id, long_term_key);
+        assert_eq!(
+            (tlv_value(&m4, 6), tlv_value(&m4, 7)),
+            (Some(vec![4]), None),
+            "pair verify failed"
+        );
+
+        conn.session = Some(Session {
+            write_key: hkdf(b"Control-Salt", &shared, b"Control-Write-Encryption-Key"),
+            read_key: hkdf(b"Control-Salt", &shared, b"Control-Read-Encryption-Key"),
+            sent: 0,
+            received: 0,
+        });
+        conn
+    }
+
+    /// Runs pair verify, and returns the connection, the M4 response and the shared secret.
+    fn pair_verify(
+        server: &TestServer,
+        id: &str,
+        long_term_key: [u8; 32],
+    ) -> (Conn, Vec<u8>, [u8; 32]) {
         let mut conn = Conn::open(server);
         let secret = [7; 32];
         let public = x25519(secret, X25519_BASEPOINT_BYTES);
@@ -230,19 +274,7 @@ impl Conn {
             .encrypt(&nonce(b"PV-Msg03"), inner.as_slice())
             .unwrap();
         let (_, m4) = conn.request("POST", "/pair-verify", &tlv(&[(6, &[3]), (5, &sealed)]));
-        assert_eq!(
-            (tlv_value(&m4, 6), tlv_value(&m4, 7)),
-            (Some(vec![4]), None),
-            "pair verify failed"
-        );
-
-        conn.session = Some(Session {
-            write_key: hkdf(b"Control-Salt", &shared, b"Control-Write-Encryption-Key"),
-            read_key: hkdf(b"Control-Salt", &shared, b"Control-Read-Encryption-Key"),
-            sent: 0,
-            received: 0,
-        });
-        conn
+        (conn, m4, shared)
     }
 
     fn send(&mut self, data: &[u8]) {
@@ -527,6 +559,42 @@ fn a_refused_connection_receives_no_events() {
         !stranger.receive(),
         "an unverified connection received an event"
     );
+}
+
+#[test]
+fn an_unknown_controller_is_told_to_pair() {
+    log::set_logger(&TLV_ERRORS).expect("no other test sets a logger");
+    log::set_max_level(log::LevelFilter::Error);
+    let logged = |what: &str| {
+        TLV_ERRORS
+            .0
+            .lock()
+            .unwrap()
+            .iter()
+            .any(|m| m.contains(what))
+    };
+    let server = start_server("unknown-controller", true);
+    let unknown = "a1b2c3d4-0000-4000-8000-000000000003";
+
+    let (_, m4, _) = Conn::pair_verify(&server, unknown, [9; 32]);
+    assert_eq!(
+        (tlv_value(&m4, 6), tlv_value(&m4, 7)),
+        (Some(vec![4]), Some(vec![2]))
+    );
+    assert!(
+        !logged("NotFound"),
+        "a missing pairing was logged as an error"
+    );
+
+    // A pairing that is there and cannot be read is a storage fault, not an unknown controller.
+    let file = server
+        .dir
+        .join("pairings")
+        .join(format!("{PAIRING_ID}.json"));
+    std::fs::write(file, b"not json").unwrap();
+    let (_, m4, _) = Conn::pair_verify(&server, PAIRING_ID, CONTROLLER_KEY);
+    assert_eq!(tlv_value(&m4, 7), Some(vec![1]));
+    assert!(logged("Json"), "the storage fault was not logged");
 }
 
 #[test]
