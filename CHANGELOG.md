@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+Pairing with a QR code: `Config::setup_uri` gives the text to show as one.
+
+Upgrade: `Config` has a new field, `setup_id`. A `Config` literal has to set it or end in `..Default::default()`. A
+saved configuration loads as before.
+
 `publish_value` reports a state the accessory already has, without running the write callbacks.
 
 Upgrade: a value returned by `on_read` or `on_read_async` no longer runs `on_update`, `on_update_async` or the

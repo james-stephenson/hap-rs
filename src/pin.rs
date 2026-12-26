@@ -54,6 +54,13 @@ impl Pin {
         Ok(Pin { pin })
     }
 
+    /// The eight digits as one number, as the setup payload holds them.
+    pub(crate) fn number(&self) -> u32 {
+        self.pin
+            .iter()
+            .fold(0, |number, digit| number * 10 + u32::from(*digit))
+    }
+
     // TODO: fix UTF-8 encoding here
     // pub fn as_bytes(&self) -> [u8; 10] {
     //     [
