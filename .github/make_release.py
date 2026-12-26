@@ -75,11 +75,14 @@ def on_github(repo, env, version, preview):
         raise Failed("the workflow failed; the page says where. Without minutes no job starts: run_on.py local")
 
 
-def can_make_image(env, publish):
+def can_make_image(repo, env, publish):
     """Say what is missing for a container image, before anything is built."""
     try:
         if publish and not oci.may_push(env["GH_TOKEN"]):
-            raise CannotRun("the login of gh may not publish an image. Allow it once: gh auth refresh -h github.com -s write:packages")
+            user = repo.split("/")[0]
+            raise CannotRun(f"the login of {user} may not publish an image. The owner allows it once, in a terminal, and approves it in the browser as {user}:\n"
+                            f"  gh auth switch -h github.com -u {user}\n  gh auth refresh -h github.com -s write:packages\n"
+                            "refresh changes the active account, so switch back afterwards when another one was active")
         if oci.MAC and oci.state() is None:
             raise CannotRun("there is no virtual machine for images yet: python3 .github/oci.py setup")
     except oci.CannotRun as error:
@@ -160,7 +163,7 @@ def here(repo, env, wanted, preview, build, with_image):
             step(f"would release {repo} {version}, with programs for: {', '.join(targets) or 'none'}" + ("; and a container image" if has_image else ""))
             return
         if has_image and with_image:
-            can_make_image(env, publish=not preview)
+            can_make_image(repo, env, publish=not preview)
         if not preview and json.loads(must("gh", "release", "list", "-R", repo, "--json", "tagName,isDraft", "--jq", f'[.[] | select(.tagName == "{tag}" and .isDraft)]', env=env)):
             must("gh", "release", "delete", tag, "-R", repo, "--yes", env=env)  # a draft that a failed run left
         must("git", "add", "-A", cwd=root)

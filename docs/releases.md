@@ -106,8 +106,11 @@ On your own machine, images are built and started with [containerd](https://cont
 
 ```sh
 python3 .github/oci.py setup                        # the virtual machine, about 4 GB
-gh auth refresh -h github.com -s write:packages     # the right to publish an image
+gh auth switch -h github.com -u OWNER               # refresh changes the active account, so make it the right one
+gh auth refresh -h github.com -s write:packages     # the right to publish an image, approved in the browser
 ```
+
+With several accounts, switch back to the one that was active before.
 
 `--no-image` makes a release without the image. `oci.py` also builds, starts and publishes one by hand.
 

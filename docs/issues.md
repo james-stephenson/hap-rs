@@ -16,7 +16,7 @@ Each fact has one home. Everything else links to it.
 | --- | --- |
 | Whether work is open, blocked or done | The issue |
 | What is wrong or wanted, and how it is proven done | The issue body |
-| The order of work | The pinned status issue, one per repository |
+| The order of work | The pinned roadmap, one per repository, with the label `status` |
 | Which phase an item belongs to | The milestone |
 | Design that spans several issues | A file in `docs/`, linked from the issue |
 | A decision that was made, and why | `docs/decisions.md` |
@@ -195,7 +195,7 @@ What to watch for:
 
 ### The status issue
 
-The pinned issue `Status: the order of work` is the plan, written for a person who has one minute. It answers what the goal is, what is being worked on, what is needed from the owner, and what comes next. It has this layout:
+The pinned issue with the label `status` is the roadmap, written for a person who has one minute. **Its title says where this project is heading**, in the words of its goal: `Roadmap: fireplaces in Apple Home, safely`, and not a phrase that fits every project. It changes when the goal does, and not with each phase. It answers what the goal is, what is being worked on, what is needed from the owner, and what comes next. It has this layout:
 
 ```markdown
 **Goal:** a HomeKit server that is safe to run and proven with real Apple devices.
