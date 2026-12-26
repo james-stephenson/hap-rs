@@ -27,6 +27,8 @@ pub mod accessory;
 pub mod camera;
 /// Definitions of HomeKit characteristics.
 pub mod characteristic;
+/// Adaptive Lighting: a light that follows a schedule of colour temperatures.
+pub mod lighting;
 /// Representation of paired controllers.
 pub mod pairing;
 /// The HomeKit Accessory Server implementation.
