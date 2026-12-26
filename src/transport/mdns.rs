@@ -58,9 +58,7 @@ impl MdnsResponder {
             "_hap._tcp",
             &name,
             port,
-            &[
-                &tr[0], &tr[1], &tr[2], &tr[3], &tr[4], &tr[5], &tr[6], &tr[7],
-            ],
+            &tr.each_ref().map(String::as_str),
         ));
 
         debug!("setting mDNS records: {:?}", tr);

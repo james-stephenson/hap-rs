@@ -1,10 +1,12 @@
 use ed25519_dalek::{SecretKey, SigningKey as Ed25519Keypair};
 //use eui48::MacAddress;
 use crate::{BonjourFeatureFlag, BonjourStatusFlag, Pin, accessory::AccessoryCategory};
+use base64::prelude::{BASE64_STANDARD, Engine};
 use macaddr::MacAddr6 as MacAddress;
 use rand::{rand_core, random, rngs::OsRng};
 use rand_core::TryRngCore;
 use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha512};
 use std::net::{IpAddr, Ipv4Addr};
 
 /// The `Config` struct is used to store configuration options for the HomeKit Accessory Server.
@@ -67,6 +69,10 @@ pub struct Config {
     pub feature_flag: BonjourFeatureFlag, // Bonjour: ff
     /// Optional maximum number of paired controllers.
     pub max_peers: Option<usize>,
+    /// Four characters from `0-9A-Z` that tie a setup code, such as a QR code, to this accessory. Generated randomly if
+    /// not specified, also for a configuration saved without one.
+    #[serde(default = "generate_setup_id")]
+    pub setup_id: String, // Bonjour: sh, as a hash with the device ID
 }
 
 impl Config {
@@ -75,8 +81,25 @@ impl Config {
         self.host = get_local_ip();
     }
 
+    /// The setup payload, `X-HM://...`. Shown as a QR code, the Home app's camera reads it and pairs without the code
+    /// being typed. It holds the pin, so treat it as a secret.
+    pub fn setup_uri(&self) -> String {
+        /// The accessory is reached over IP.
+        const IP_FLAG: u64 = 2;
+        let payload = (self.category as u64) << 31 | IP_FLAG << 27 | u64::from(self.pin.number());
+
+        format!("X-HM://{:0>9}{}", base36(payload), self.setup_id)
+    }
+
+    /// Lets the Home app find the accessory that a setup payload belongs to.
+    fn setup_hash(&self) -> String {
+        let hash = Sha512::digest(format!("{}{}", self.setup_id, self.device_id));
+
+        BASE64_STANDARD.encode(&hash[..4])
+    }
+
     /// Derives mDNS TXT records from the `Config`.
-    pub(crate) fn txt_records(&self) -> [String; 8] {
+    pub(crate) fn txt_records(&self) -> [String; 9] {
         [
             format!("c#={}", self.configuration_number),
             format!("ff={}", self.feature_flag as u8),
@@ -86,7 +109,7 @@ impl Config {
             format!("s#={}", self.state_number),
             format!("sf={}", self.status_flag as u8),
             format!("ci={}", self.category as u8),
-            // format!("sh={}", self.setup_hash as u8), setup hash seems to be still undocumented
+            format!("sh={}", self.setup_hash()),
         ]
     }
 }
@@ -107,8 +130,26 @@ impl Default for Config {
             status_flag: BonjourStatusFlag::NotPaired,
             feature_flag: BonjourFeatureFlag::Zero,
             max_peers: None,
+            setup_id: generate_setup_id(),
         }
     }
+}
+
+const BASE36: &[u8; 36] = b"0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+
+fn base36(mut number: u64) -> String {
+    let mut digits = Vec::new();
+    while number > 0 {
+        digits.push(char::from(BASE36[(number % 36) as usize]));
+        number /= 36;
+    }
+    digits.iter().rev().collect()
+}
+
+fn generate_setup_id() -> String {
+    (0..4)
+        .map(|_| char::from(BASE36[random::<u32>() as usize % BASE36.len()]))
+        .collect()
 }
 
 /// Generates a random MAC address.
@@ -211,6 +252,62 @@ mod tests {
 
     fn ip(address: &str) -> IpAddr {
         address.parse().unwrap()
+    }
+
+    fn config(pin: [u8; 8], category: AccessoryCategory, setup_id: &str) -> Config {
+        Config {
+            pin: Pin::new(pin).unwrap(),
+            category,
+            setup_id: setup_id.into(),
+            device_id: MacAddress::from([10, 20, 30, 40, 50, 60]),
+            ..Default::default()
+        }
+    }
+
+    /// The expected values come from HAP-NodeJS: `Accessory.setupURI` and `CiaoAdvertiser.computeSetupHash`.
+    #[test]
+    fn the_setup_payload_and_hash_match_hap_nodejs() {
+        use AccessoryCategory::{Bridge, Lightbulb, Other};
+        for (pin, category, setup_id, uri, hash) in [
+            (
+                [1, 1, 1, 2, 2, 3, 3, 3],
+                Lightbulb,
+                "7OSX",
+                "X-HM://00527813X7OSX",
+                "daf1KA==",
+            ),
+            (
+                [1, 0, 1, 4, 8, 0, 0, 5],
+                Bridge,
+                "A0B1",
+                "X-HM://0023MZ2CLA0B1",
+                "KF2NFw==",
+            ),
+            (
+                [0, 0, 0, 0, 0, 0, 0, 1],
+                Other,
+                "ZZZZ",
+                "X-HM://0013YDJ41ZZZZ",
+                "21B7pg==",
+            ),
+        ] {
+            let config = config(pin, category, setup_id);
+            assert_eq!(config.setup_uri(), uri);
+            assert!(config.txt_records().contains(&format!("sh={hash}")));
+        }
+    }
+
+    #[test]
+    fn a_configuration_saved_without_a_setup_id_gets_one() {
+        let saved = config([1, 1, 1, 2, 2, 3, 3, 3], AccessoryCategory::Switch, "A0B1");
+        let mut json = serde_json::to_value(&saved).unwrap();
+        json.as_object_mut().unwrap().remove("setup_id");
+
+        let loaded: Config = serde_json::from_value(json).unwrap();
+
+        assert_eq!(loaded.device_id, saved.device_id);
+        assert_eq!(loaded.setup_id.len(), 4);
+        assert!(loaded.setup_id.bytes().all(|c| BASE36.contains(&c)));
     }
 
     /// Loopback, a VPN, link-local addresses and several interfaces (#29).

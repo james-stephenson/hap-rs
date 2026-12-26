@@ -215,6 +215,10 @@ To try an example, run `cargo run --example lightbulb` on a computer on the same
 app choose Add Accessory, then More Options, pick the accessory and enter the code 111-22-333. Home warns that it is not
 certified; choose Add Anyway.
 
+Instead of typing the code, you can scan it: show `Config::setup_uri()` as a QR code and point the camera of Home at it.
+The `lightbulb` example prints the URI, and `qrencode -t ansiutf8 '<uri>'` draws it. The URI holds the code, so keep it
+as private as the code.
+
 Each example keeps its settings and pairings in `data/<example name>` under the folder you run it from. In your own
 program, the storage you pass to the server does this.
 

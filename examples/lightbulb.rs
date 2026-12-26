@@ -36,6 +36,9 @@ async fn main() -> Result<()> {
         }
     };
 
+    // Show this as a QR code to pair without typing the code: `qrencode -t ansiutf8 '<uri>'`.
+    println!("Setup URI: {}", config.setup_uri());
+
     let server = IpServer::new(config, storage).await?;
     server.add_accessory(lightbulb).await?;
 
