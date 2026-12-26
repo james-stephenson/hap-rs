@@ -62,6 +62,10 @@ impl HapCharacteristic for NfcAccessSupportedConfigurationCharacteristic {
 
     fn set_id(&mut self, id: u64) { HapCharacteristic::set_id(&mut self.0, id) }
 
+    fn set_on_change(&mut self, callback: Option<crate::characteristic::ChangeCallback>) {
+        HapCharacteristic::set_on_change(&mut self.0, callback)
+    }
+
     fn get_type(&self) -> HapType { HapCharacteristic::get_type(&self.0) }
 
     fn set_type(&mut self, hap_type: HapType) { HapCharacteristic::set_type(&mut self.0, hap_type) }

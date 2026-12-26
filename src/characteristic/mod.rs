@@ -89,6 +89,8 @@ pub struct Characteristic<T: fmt::Debug + Default + Clone + Serialize + Send + S
     /// current value of the characteristic and the second argument is a reference to the value the controller attempts
     /// to change the characteristic's to.
     on_update_async: Option<Box<dyn OnUpdateFuture<T>>>,
+    /// Set through the trait, beside the typed callbacks.
+    on_change: Option<ChangeCallback>,
 
     event_emitter: Option<pointer::EventEmitter>,
 }
@@ -166,6 +168,7 @@ where
             on_update: None,
             on_read_async: None,
             on_update_async: None,
+            on_change: None,
             event_emitter: None,
         }
     }
@@ -329,7 +332,10 @@ where
             }
         }
 
-        self.value = val;
+        let previous = std::mem::replace(&mut self.value, val);
+        if let Some(ref on_change) = self.on_change {
+            on_change(&json!(previous), &json!(self.value));
+        }
 
         Ok(())
     }
@@ -601,6 +607,9 @@ impl Default for Format {
     }
 }
 
+/// A callback that is told the old and new values after a change, as JSON.
+pub type ChangeCallback = Box<dyn Fn(&serde_json::Value, &serde_json::Value) + Send + Sync>;
+
 /// [`HapCharacteristic`](HapCharacteristic) is implemented by every HAP characteristic.
 #[async_trait]
 pub trait HapCharacteristic:
@@ -610,6 +619,10 @@ pub trait HapCharacteristic:
     fn get_id(&self) -> u64;
     /// Sets the ID of the characteristic.
     fn set_id(&mut self, id: u64);
+    /// Watches the value through the trait, for code that does not know the characteristic's type. The callback runs
+    /// after a change by a controller or by [`set_value`](Self::set_value) has been accepted, whether or not the value
+    /// differs. It replaces an earlier one set this way and leaves the typed callbacks alone. `None` removes it.
+    fn set_on_change(&mut self, _callback: Option<ChangeCallback>) {}
     /// Returns the [`HapType`](HapType) of the characteristic.
     fn get_type(&self) -> HapType;
     /// Sets the [`HapType`](HapType) of the characteristic.
@@ -816,6 +829,10 @@ where
 
     fn set_id(&mut self, id: u64) {
         Characteristic::set_id(self, id)
+    }
+
+    fn set_on_change(&mut self, callback: Option<ChangeCallback>) {
+        self.on_change = callback;
     }
 
     fn get_type(&self) -> HapType {
@@ -1109,6 +1126,7 @@ mod tests {
             on_update: None,
             on_read_async: None,
             on_update_async: None,
+            on_change: None,
 
             event_emitter: None,
         };
