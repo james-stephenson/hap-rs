@@ -241,6 +241,9 @@ implementing `Camera`:
 Install `ffmpeg` with H.264 support (`brew install ffmpeg`), run `cargo run --example ip_camera` and add the camera with
 the code 111-22-333. One stream runs at a time, without sound. HomeKit Secure Video and two-way audio are not supported.
 
+`VideoDoorbellAccessory` is such a camera with a button: `ring` tells controllers it was pressed. Try it with
+`cargo run --example ip_camera -- --doorbell`.
+
 ## Development
 
 Codegen is handled by the `codegen` crate in the workspace. Generated files are checked in. To run the code generation, do:

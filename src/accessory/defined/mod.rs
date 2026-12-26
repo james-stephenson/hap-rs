@@ -16,3 +16,5 @@ pub mod lock;
 pub mod shower_head;
 /// Television accessory definition.
 pub mod television;
+/// Video Doorbell accessory definition.
+pub mod video_doorbell;
