@@ -259,6 +259,9 @@ impl Server for IpServer {
             let mut config = self.config.lock().await;
             config.configuration_number += 1;
             self.storage.lock().await.save_config(&config).await?;
+            // Unlocked before announcing, which reads the configuration.
+            drop(config);
+            self.mdns_responder.lock().await.refresh().await;
         }
 
         Ok(accessory)
@@ -280,6 +283,9 @@ impl Server for IpServer {
 
             let mut config = self.config.lock().await;
             config.configuration_number += 1;
+            self.storage.lock().await.save_config(&config).await?;
+            drop(config);
+            self.mdns_responder.lock().await.refresh().await;
         }
 
         Ok(())

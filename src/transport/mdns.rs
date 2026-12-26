@@ -33,6 +33,13 @@ impl MdnsResponder {
         self.service = None;
     }
 
+    /// Announces the current records again, unless nothing is being announced.
+    pub async fn refresh(&mut self) {
+        if self.service.is_some() {
+            self.update_records().await;
+        }
+    }
+
     /// Derives new mDNS TXT records from the server's `Config`.
     pub async fn update_records(&mut self) {
         debug!("attempting to set mDNS records");
