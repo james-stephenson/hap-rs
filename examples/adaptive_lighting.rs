@@ -8,7 +8,8 @@ use hap::{
     accessory::{
         AccessoryCategory, AccessoryInformation, adaptive_lightbulb::AdaptiveLightbulbAccessory,
     },
-    characteristic::CharacteristicCallbacks,
+    characteristic::{CharacteristicCallbacks, HapCharacteristic},
+    serde_json::json,
     server::{IpServer, Server},
     storage::{FileStorage, Storage},
 };
@@ -36,6 +37,12 @@ async fn main() -> Result<()> {
             }
             Ok(())
         }));
+    }
+
+    // The schedule depends on the brightness, so report what the light has before following it. This example keeps no
+    // state of its own and starts at 100 percent.
+    if let Some(brightness) = lightbulb.lightbulb.brightness.as_mut() {
+        brightness.publish_value(json!(100)).await?;
     }
 
     let directory = concat!("data/", env!("CARGO_CRATE_NAME"));
