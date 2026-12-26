@@ -74,7 +74,7 @@ Found by reading the code; write a test that shows each one before fixing it.
 | ID | Item | Status | Issue |
 | --- | --- | --- | --- |
 | S1 | ed25519-dalek and x25519-dalek 3, chacha20poly1305 0.11, sha2 0.11, hkdf 0.13, rand 0.10, moved together | Blocked: on 2026-12-23 the only matching srp was 0.7.0-rc.3 | [#15](https://github.com/james-stephenson/hap-rs/issues/15) |
-| S2 | hyper 0.14 to 1.x: rewrites the HTTP server and the encrypted session layer (`src/transport/`) | Planned | [#16](https://github.com/james-stephenson/hap-rs/issues/16) |
+| S2 | hyper 0.14 to 1.x: rewrites the HTTP server and the encrypted session layer (`src/transport/`) | Done | [#16](https://github.com/james-stephenson/hap-rs/issues/16) |
 
 ## Phase 6: housekeeping
 

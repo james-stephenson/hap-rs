@@ -1,11 +1,12 @@
 use futures::future::{BoxFuture, FutureExt};
-use hyper::{Body, Response, StatusCode, Uri, header};
+use hyper::{Response, StatusCode, Uri, header};
 use log::error;
 use serde::Deserialize;
 use serde_json::json;
 
 use crate::{
     Result, pointer,
+    transport::http::{RequestBody, ResponseBody, read_body},
     transport::http::{Status, handler::JsonHandlerExt, json_response},
 };
 
@@ -30,7 +31,7 @@ impl Resource {
     }
 }
 
-fn refuse(code: StatusCode, status: Status) -> Result<Response<Body>> {
+fn refuse(code: StatusCode, status: Status) -> Result<Response<ResponseBody>> {
     let body = serde_json::to_vec(&json!({ "status": status as i32 }))?;
     json_response(body, code)
 }
@@ -39,16 +40,16 @@ impl JsonHandlerExt for Resource {
     fn handle(
         &mut self,
         _: Uri,
-        body: Body,
+        body: RequestBody,
         _: pointer::ControllerId,
         _: pointer::EventSubscriptions,
         _: pointer::Config,
         _: pointer::Storage,
         accessory_database: pointer::AccessoryDatabase,
         _: pointer::EventEmitter,
-    ) -> BoxFuture<'_, Result<Response<Body>>> {
+    ) -> BoxFuture<'_, Result<Response<ResponseBody>>> {
         async move {
-            let body = hyper::body::to_bytes(body).await?;
+            let body = read_body(body).await?;
             let request = match serde_json::from_slice::<Request>(&body) {
                 Ok(request) if request.resource_type == "image" => request,
                 _ => return refuse(StatusCode::BAD_REQUEST, Status::InvalidValueInRequest),
@@ -74,7 +75,7 @@ impl JsonHandlerExt for Resource {
                     .status(StatusCode::OK)
                     .header(header::CONTENT_TYPE, "image/jpeg")
                     .header(header::CONTENT_LENGTH, jpeg.len())
-                    .body(Body::from(jpeg))?),
+                    .body(ResponseBody::from(jpeg))?),
                 Err(e) => {
                     error!("taking a snapshot failed: {}", e);
                     refuse(

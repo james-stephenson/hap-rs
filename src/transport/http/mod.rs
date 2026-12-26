@@ -1,5 +1,7 @@
+use http_body_util::{BodyExt, Full, combinators::UnsyncBoxBody};
 use hyper::{
-    Body, Response, StatusCode,
+    Response, StatusCode,
+    body::{Body as HttpBody, Bytes},
     header::{CONTENT_LENGTH, CONTENT_TYPE},
 };
 use serde::{Deserialize, Serialize};
@@ -12,6 +14,33 @@ use crate::{
 mod handler;
 
 pub(crate) mod server;
+
+/// The body of a request, as the handlers receive it.
+pub(crate) type RequestBody = UnsyncBoxBody<Bytes, hyper::Error>;
+
+/// The body of a response, which is always complete when the response is made.
+pub(crate) type ResponseBody = Full<Bytes>;
+
+pub(crate) fn request_body<B>(body: B) -> RequestBody
+where
+    B: HttpBody<Data = Bytes, Error = hyper::Error> + Send + 'static,
+{
+    body.boxed_unsync()
+}
+
+/// All of a body, however many pieces it arrives in.
+pub(crate) async fn read_body<B>(body: B) -> std::result::Result<Bytes, B::Error>
+where
+    B: HttpBody,
+{
+    Ok(body.collect().await?.to_bytes())
+}
+
+/// A request body that is all there.
+#[cfg(test)]
+pub(crate) fn full_body(body: impl Into<Bytes>) -> RequestBody {
+    request_body(Full::new(body.into()).map_err(|never| match never {}))
+}
 
 #[allow(dead_code)]
 #[derive(Debug)]
@@ -110,18 +139,18 @@ pub struct EventObject {
     pub value: serde_json::Value,
 }
 
-pub fn tlv_response(body: Vec<u8>, status: StatusCode) -> Result<Response<Body>> {
+pub fn tlv_response(body: Vec<u8>, status: StatusCode) -> Result<Response<ResponseBody>> {
     response(body, status, ContentType::PairingTLV8)
 }
 
-pub fn json_response(body: Vec<u8>, status: StatusCode) -> Result<Response<Body>> {
+pub fn json_response(body: Vec<u8>, status: StatusCode) -> Result<Response<ResponseBody>> {
     response(body, status, ContentType::HapJson)
 }
 
-pub fn status_response(status: StatusCode) -> Result<Response<Body>> {
+pub fn status_response(status: StatusCode) -> Result<Response<ResponseBody>> {
     Response::builder()
         .status(status)
-        .body(Body::empty())
+        .body(ResponseBody::default())
         .map_err(Error::from)
 }
 
@@ -142,12 +171,12 @@ fn response(
     body: Vec<u8>,
     status: StatusCode,
     content_type: ContentType,
-) -> Result<Response<Body>> {
+) -> Result<Response<ResponseBody>> {
     Response::builder()
         .status(status)
         .header(CONTENT_TYPE, content_type.to_string())
         .header(CONTENT_LENGTH, body.len() as u64)
-        .body(body.into())
+        .body(ResponseBody::from(body))
         .map_err(Error::from)
 }
 

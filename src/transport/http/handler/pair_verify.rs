@@ -7,7 +7,6 @@ use futures::{
     future::{BoxFuture, FutureExt},
 };
 use generic_array::GenericArray;
-use hyper::Body;
 use log::{debug, info};
 use signature::{Signer, Verifier};
 use std::{io, str};
@@ -17,6 +16,7 @@ use x25519_dalek::{EphemeralSecret, PublicKey};
 use crate::{
     Error, pointer,
     tlv::{self, Encodable, Type, Value},
+    transport::http::{RequestBody, read_body},
     transport::{hkdf_extract_and_expand, http::handler::TlvHandlerExt, tcp},
 };
 
@@ -60,9 +60,9 @@ impl TlvHandlerExt for PairVerify {
     type ParseResult = Step;
     type Result = tlv::Container;
 
-    fn parse(&self, body: Body) -> BoxFuture<'_, Result<Step, tlv::ErrorContainer>> {
+    fn parse(&self, body: RequestBody) -> BoxFuture<'_, Result<Step, tlv::ErrorContainer>> {
         async {
-            let body_bytes = hyper::body::to_bytes(body).await.map_err(|_| {
+            let body_bytes = read_body(body).await.map_err(|_| {
                 tlv::ErrorContainer::new(StepNumber::Unknown as u8, tlv::Error::Unknown)
             })?;
 
