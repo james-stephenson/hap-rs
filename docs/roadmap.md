@@ -26,7 +26,7 @@ Read an issue and make it ready, as [issues.md](issues.md) says, before starting
 | 3 | Defects | Only paired controllers can reach accessories, and bad input cannot crash the server | Done |
 | 4 | Proof on real devices | Pairing and control are verified with Apple hardware | Done |
 | 5 | Newer protocol stack | The newest crypto crates and hyper 1.x | Planned, partly blocked |
-| 6 | Housekeeping | The repository describes this fork, with less noise | Planned |
+| 6 | Housekeeping | The repository describes this fork, with less noise | Done |
 | 7 | Cameras | A camera built on this crate shows a picture and live video in the Home app | Done |
 | 8 | Upstream issues | What is worth doing from upstream is done here | Done |
 
