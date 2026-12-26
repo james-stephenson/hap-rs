@@ -105,7 +105,7 @@ Every item open upstream has a decision in [upstream.md](upstream.md). These are
 | U1 | Decide on every open upstream issue and pull request | Done | [#113](https://github.com/james-stephenson/hap-rs/issues/113) |
 | U2 | Send linked services | Done | [#119](https://github.com/james-stephenson/hap-rs/issues/119) |
 | U3 | Replace `get_if_addrs` | Done | [#120](https://github.com/james-stephenson/hap-rs/issues/120) |
-| U4 | Stop a server cleanly | Planned | [#121](https://github.com/james-stephenson/hap-rs/issues/121) |
+| U4 | Stop a server cleanly | Done | [#121](https://github.com/james-stephenson/hap-rs/issues/121) |
 | U5 | README: pairing and troubleshooting | Planned | [#122](https://github.com/james-stephenson/hap-rs/issues/122) |
 | U6 | Current state in the examples | Planned | [#123](https://github.com/james-stephenson/hap-rs/issues/123) |
 | U7 | Public pointer types | Planned | [#124](https://github.com/james-stephenson/hap-rs/issues/124) |

@@ -28,6 +28,11 @@ impl MdnsResponder {
         }
     }
 
+    /// Withdraws the announcement. `update_records` announces again.
+    pub fn stop_announcing(&mut self) {
+        self.service = None;
+    }
+
     /// Derives new mDNS TXT records from the server's `Config`.
     pub async fn update_records(&mut self) {
         debug!("attempting to set mDNS records");

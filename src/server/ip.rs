@@ -24,6 +24,7 @@ pub struct IpServer {
     storage: pointer::Storage,
     accessory_database: pointer::AccessoryDatabase,
     http_server: HttpServer,
+    mdns_responder: pointer::MdnsResponder,
     aid_cache: Arc<Mutex<Vec<u64>>>,
 }
 
@@ -207,6 +208,7 @@ impl IpServer {
             storage,
             accessory_database,
             http_server,
+            mdns_responder,
             aid_cache,
         };
 
@@ -218,6 +220,15 @@ impl IpServer {
 impl Server for IpServer {
     fn run_handle(&self) -> BoxFuture<'_, Result<()>> {
         self.http_server.run_handle()
+    }
+
+    fn stop(&self) -> BoxFuture<'_, Result<()>> {
+        async move {
+            self.mdns_responder.lock().await.stop_announcing();
+            self.http_server.stop();
+            Ok(())
+        }
+        .boxed()
     }
 
     fn config_pointer(&self) -> pointer::Config {
