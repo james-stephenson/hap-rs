@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.4.0 (2026-12-26)
 
 The server runs on hyper 1.
 
@@ -20,6 +20,30 @@ saved configuration loads as before.
 
 Upgrade: a value returned by `on_read` or `on_read_async` no longer runs `on_update`, `on_update_async` or the
 `set_on_change` watcher. If you relied on that, do the work in the read callback itself.
+
+### Breaking changes
+
+- **server:** Move from hyper 0.14 to hyper 1 (#169)
+- **config:** Support pairing with a QR code (#158)
+- **characteristic:** Publish a value without running callbacks (#156)
+
+### Features
+
+- **lighting:** Offer Adaptive Lighting for a lightbulb (#163)
+- **server:** Answer a write that asks for the value back (#162)
+
+### Fixes
+
+- **examples:** Give every example its own device ID (#171)
+- **characteristic:** Publish on the generated characteristics too (#165)
+- **pairing:** Answer an unknown controller with Authentication (#155)
+
+### Other changes
+
+- Leave the libmdns IPv6 errors for later (#168)
+- **decisions:** Fix the libmdns IPv6 errors upstream (#167)
+- **template:** Update rust-template to 0.9.0 (#157)
+- Clear the Clippy warnings and check Clippy and dependencies in CI (#154)
 
 ## 0.3.0 (2026-12-26)
 
