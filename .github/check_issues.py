@@ -30,7 +30,7 @@ CLOSES = re.compile(r"\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?):?\s+#(\d+)", r
 REFS = re.compile(r"\brefs?:?\s+#(\d+)", re.I)
 BOX = re.compile(r"^\s*[-*] \[([ xX])\] (.*)$")
 MENTION = re.compile(r"(?<![\w/-])#(\d+)\b")
-STATUS_TITLE = "Status: the order of work"
+STATUS_TITLE = re.compile(r"Roadmap: \S+ \S+ \S.*")  # says where this project is heading
 NO_ISSUE = re.compile(r"^\W*Issue: none\b[\s,.:;-]*(.*)$", re.I | re.M)
 ITEM_CODE = re.compile(r"^(?:[A-Z]{1,3}-?[A-Z]?\d+[a-z]?|[A-Z])(?: \([^)]*\))?: ")
 TYPE_PREFIX = re.compile(r"^(?:bug|defect|feature|enhancement|task|spec|experiment|decision|decide)\b[^:]{0,6}: ", re.I)
@@ -177,8 +177,8 @@ def check_status(title, body, issues):
     """Return the problems of the pinned status issue. `issues` maps every number to title, state, labels, milestone."""
     problems = []
     body = re.sub(r"<!--.*?-->", "", (body or "").replace("\r\n", "\n"), flags=re.S)
-    if title != STATUS_TITLE:
-        problems.append(f"the title is not `{STATUS_TITLE}`")
+    if not STATUS_TITLE.fullmatch(title):
+        problems.append("the title is not `Roadmap: ` and where this project is heading, such as `Roadmap: fireplaces in Apple Home, safely`")
     for line in ("Goal", "Working on"):
         if not re.search(rf"^\*\*{line}:\*\* \S", body, re.M):
             problems.append(f"has no line `**{line}:**`")
@@ -497,7 +497,7 @@ def self_test(required):
         3: {"title": "Later", "state": "OPEN", "labels": ["task"], "milestone": "Phase 2: b"},
         4: {"title": "Some day", "state": "OPEN", "labels": ["task"], "milestone": "Backlog"},
         5: {"title": "Should it?", "state": "OPEN", "labels": ["decision"], "milestone": "Backlog"},
-        9: {"title": STATUS_TITLE, "state": "OPEN", "labels": ["status"], "milestone": None},
+        9: {"title": "Roadmap: fireplaces in Apple Home", "state": "OPEN", "labels": ["status"], "milestone": None},
     }
     plan = ("**Goal:** x.\n**Working on:** #2\n\n## Needs you\n### Decisions\n"
             "- [ ] #5\n  - **Recommended:** yes.\n  - **If you do not answer:** no.\n\n### To do\n- None\n\n"
@@ -532,7 +532,7 @@ def self_test(required):
         ("an unknown number", plan.replace("- [x] #1", "- [ ] #8\n- [x] #1"), "not an issue"),
     ]
     for name, text, expect in boards:
-        got = check_status(STATUS_TITLE, text, known)
+        got = check_status("Roadmap: fireplaces in Apple Home", text, known)
         if not (got == [] if expect is None else len(got) == 1 and expect in got[0]):
             failed += 1
             print(f"FAIL {name}: {got}")
@@ -559,6 +559,10 @@ def self_test(required):
         if expect not in got:
             failed += 1
             print(f"FAIL add {name}: {got}")
+    for title, good in (("Roadmap: fireplaces in Apple Home", True), ("Status: the order of work", False), ("Roadmap", False), ("Roadmap: next", False)):
+        if any("the title" in x for x in check_status(title, plan, known)) == good:
+            failed += 1
+            print(f"FAIL title of the plan: {title}")
     filled = with_titles(plan, known)
     if "- [ ] **#2 Add it**, in progress" not in filled or "- [ ] #5 Should it?" not in filled or "**Working on:** #2\n" not in filled:
         failed += 1
@@ -567,7 +571,7 @@ def self_test(required):
     if plan_warning(7, []) is not None or "\n" in warning or not warning.endswith("%0A- #1 is closed, 100%25 done%0A- #2 is open"):
         failed += 1
         print(f"FAIL the warning about the plan: {warning}")
-    total = len(cases) + len(texts) + len(gates) + len(boards) + len(adds) + 8
+    total = len(cases) + len(texts) + len(gates) + len(boards) + len(adds) + 12
     print(f"{total - failed} of {total} passed")
     return failed == 0
 

@@ -31,7 +31,7 @@ LABELS = {
     "task": ("c5def5", "Work that changes no product behavior"),
     "experiment": ("d4c5f9", "The output is an answer, not a change"),
     "decision": ("fbca04", "The owner has to choose before anyone can act"),
-    "status": ("0e8a16", "The pinned issue that holds the order of work"),
+    "status": ("0e8a16", "The pinned roadmap: what is done, what is next, and in which order"),
     "needs-detail": ("e99695", "Does not meet docs/issues.md section 6; work must not start"),
     "blocked": ("b60205", "Cannot start yet; the body says on what it depends"),
     "deferred": ("cccccc", "Chosen to wait; the body says what reopens it"),
@@ -143,7 +143,7 @@ def setup(repo):
 
     if not any(i["state"] == "open" and "status" in {x["name"] for x in i["labels"]} for i in issues):
         made = repo.fix("the pinned status issue", "/issues", "POST", {
-            "title": "Status: the order of work", "labels": ["status"], "body": STATUS.format(owner=repo.owner)})
+            "title": f"Roadmap: {info.get('description') or 'the first version that works'}", "labels": ["status"], "body": STATUS.format(owner=repo.owner)})
         if made:
             subprocess.run(["gh", "issue", "pin", str(made["number"]), "-R", repo.name], env=repo.env, check=True, capture_output=True)
 

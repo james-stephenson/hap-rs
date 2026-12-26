@@ -14,7 +14,7 @@
     },
     ".github/check_issues.py": {
       "from": "base-template",
-      "sha256": "64109a9658d2810a86e7ff751936f72e0283567ebd98b30b927ff338006b5842"
+      "sha256": "75afc9d6980c9740e3e57d7373800d59241257a683dcb418e6d68dba6c0da04f"
     },
     ".github/check_pr_body.py": {
       "from": "base-template",
@@ -26,7 +26,7 @@
     },
     ".github/make_release.py": {
       "from": "base-template",
-      "sha256": "d0c3e8485d522b299e30fd34f852e6d0adccbf0ffa56a9511e88d77bd031d8ea"
+      "sha256": "373a8d3ee559c50fee77d5076684115bb800bd8c216411ca74152d304752f8d0"
     },
     ".github/oci.py": {
       "from": "base-template",
@@ -46,7 +46,7 @@
     },
     ".github/setup_repo.py": {
       "from": "base-template",
-      "sha256": "c134ac8a2fcfcf817cecb03a4e60cf7d2ec1ff0496c0571ddc164cca944f801f"
+      "sha256": "51cc021fbe8bb7f33b6ff96bda5287df9576a3fda5c53cd6f9eb8a770168e840"
     },
     ".github/template.py": {
       "from": "base-template",
@@ -66,7 +66,7 @@
     },
     "docs/issues.md": {
       "from": "base-template",
-      "sha256": "620f071e46fb78eaa7a10343f57f14cc623372038f6b28eea02ac99dc146d4e0"
+      "sha256": "77f1a21b0fc1e5fa75498b058073008f28fea85c9e360ed283ef42d4c5b4b3f2"
     },
     "docs/openapi.md": {
       "from": "base-template",
@@ -74,7 +74,7 @@
     },
     "docs/releases.md": {
       "from": "base-template",
-      "sha256": "a59783ef5f13644fd57f702c507b4e4371caa4bcbaa7f67f2682e980a0c6a357"
+      "sha256": "fab2e9c68025a8b0dcc5b46c074c298a68f30db4726367cbe9b70516cdcf9b93"
     },
     "docs/templates.md": {
       "from": "base-template",
@@ -107,6 +107,9 @@
     }
   },
   "starter": {
+    "clippy.toml": {
+      "from": "rust-template"
+    },
     "docs/README.md": {
       "from": "base-template"
     },
