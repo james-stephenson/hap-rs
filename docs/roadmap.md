@@ -107,7 +107,7 @@ Every item open upstream has a decision in [upstream.md](upstream.md). These are
 | U3 | Replace `get_if_addrs` | Done | [#120](https://github.com/james-stephenson/hap-rs/issues/120) |
 | U4 | Stop a server cleanly | Done | [#121](https://github.com/james-stephenson/hap-rs/issues/121) |
 | U5 | README: pairing and troubleshooting | Done | [#122](https://github.com/james-stephenson/hap-rs/issues/122) |
-| U6 | Current state in the examples | Planned | [#123](https://github.com/james-stephenson/hap-rs/issues/123) |
+| U6 | Current state in the examples | Done | [#123](https://github.com/james-stephenson/hap-rs/issues/123) |
 | U7 | Public pointer types | Planned | [#124](https://github.com/james-stephenson/hap-rs/issues/124) |
 | U8 | Change callback through a trait object | Planned | [#125](https://github.com/james-stephenson/hap-rs/issues/125) |
 | U9 | Add and remove services at runtime | Planned | [#126](https://github.com/james-stephenson/hap-rs/issues/126) |
