@@ -18,6 +18,7 @@ mod event;
 mod hap_type;
 mod pin;
 mod pointer;
+pub mod pointers;
 mod tlv;
 mod transport;
 
