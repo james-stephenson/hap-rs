@@ -18,6 +18,9 @@ use crate::{
 };
 
 /// What an application provides for an IP camera: still pictures and, as a [`StreamHandler`], live video.
+///
+/// Send each video frame as one H.264 slice. An iPhone did not accept key frames cut into several, and showed a still
+/// picture until it gave up.
 #[async_trait]
 pub trait Camera: StreamHandler {
     /// Takes a JPEG picture of about the given size.

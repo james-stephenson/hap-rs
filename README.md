@@ -213,7 +213,8 @@ implementing `Camera`:
 - `snapshot` returns a JPEG for the tile in the Home app.
 - `prepare` says from which address and ports a stream will be sent.
 - `start`, `reconfigure` and `stop` send the media: H.264 over SRTP, with the address, codec settings and key that the
-  controller chose. The crate neither encodes nor encrypts it.
+  controller chose. The crate neither encodes nor encrypts it. Send each frame as one slice: an iPhone did not accept key
+  frames cut into several (with x264, `sliced-threads=0`).
 
 [`examples/ip_camera.rs`](examples/ip_camera.rs) does this with `ffmpeg` and a test picture, so no camera is needed.
 Install `ffmpeg` with H.264 support (`brew install ffmpeg`), run `cargo run --example ip_camera` and add the camera with
