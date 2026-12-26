@@ -1,6 +1,6 @@
 use futures::{
     channel::oneshot,
-    future::{self, BoxFuture, Future, FutureExt, TryFutureExt},
+    future::{self, BoxFuture, Either, Future, FutureExt, TryFutureExt},
     lock::Mutex,
 };
 use hyper::{Body, Method, Request, Response, StatusCode, server::conn::Http, service::Service};
@@ -13,7 +13,7 @@ use std::{
     task::{Context, Poll},
     time::Duration,
 };
-use tokio::net::TcpListener;
+use tokio::{net::TcpListener, sync::watch};
 
 use crate::{
     Error, Result,
@@ -240,6 +240,8 @@ pub struct Server {
     event_emitter: pointer::EventEmitter,
     mdns_responder: pointer::MdnsResponder,
     shared_pair_setup: SharedPairSetup,
+    /// Counts the requests to stop. The accept loop and every connection end when it changes.
+    stop: watch::Sender<u64>,
 }
 
 impl Server {
@@ -257,12 +259,18 @@ impl Server {
             event_emitter,
             mdns_responder,
             shared_pair_setup: SharedPairSetup::default(),
+            stop: watch::Sender::new(0),
         }
     }
 
     #[cfg(test)]
     pub(crate) async fn listener_count(&self) -> usize {
         self.event_emitter.lock().await.listener_count()
+    }
+
+    /// Ends the running accept loop and closes every open connection.
+    pub fn stop(&self) {
+        self.stop.send_modify(|requests| *requests += 1);
     }
 
     pub fn run_handle(&self) -> BoxFuture<'_, Result<()>> {
@@ -272,8 +280,11 @@ impl Server {
         let event_emitter = self.event_emitter.clone();
         let mdns_responder = self.mdns_responder.clone();
         let shared_pair_setup = self.shared_pair_setup.clone();
+        let stop = self.stop.clone();
 
         async move {
+            let mut stopped = stop.subscribe();
+
             let config_lock = config.lock().await;
             let socket_addr = SocketAddr::new(config_lock.host, config_lock.port);
             drop(config_lock);
@@ -284,7 +295,13 @@ impl Server {
             mdns_responder.lock().await.update_records().await;
 
             loop {
-                let (stream, peer_addr) = next_connection(|| listener.accept()).await;
+                let (stream, peer_addr) = {
+                    let accepted = Box::pin(next_connection(|| listener.accept()));
+                    match future::select(accepted, Box::pin(stopped.changed())).await {
+                        Either::Left((connection, _)) => connection,
+                        Either::Right(_) => break,
+                    }
+                };
 
                 debug!("incoming TCP stream from {}", peer_addr);
 
@@ -380,14 +397,20 @@ impl Server {
                 http.http1_keep_alive(true);
                 http.http1_preserve_header_case(true);
 
-                tokio::spawn(encrypted_stream.map_err(|e| error!("{:?}", e)).map(|_| ()));
+                // Both halves of the connection are dropped, which closes the socket, when the server is stopped.
+                let mut closed = stopped.clone();
+                tokio::spawn(async move {
+                    let stream = encrypted_stream.map_err(|e| error!("{:?}", e));
+                    let _ = future::select(Box::pin(stream), Box::pin(closed.changed())).await;
+                });
+                let mut closed = stopped.clone();
                 let connection = http
                     .serve_connection(stream_wrapper, api)
                     .map_err(|e| error!("{:?}", e));
                 let event_emitter_ = event_emitter.clone();
                 tokio::spawn(async move {
                     // Ended or failed, the connection will never want another event.
-                    let _ = connection.await;
+                    let _ = future::select(Box::pin(connection), Box::pin(closed.changed())).await;
                     event_emitter_.lock().await.remove_listener(listener_id);
                     database_at_close
                         .lock()
@@ -397,7 +420,7 @@ impl Server {
                 });
             }
 
-            #[allow(unreachable_code)]
+            info!("server stopped");
             Ok(())
         }
         .boxed()

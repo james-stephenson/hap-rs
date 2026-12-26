@@ -12,6 +12,12 @@ mod ip;
 pub trait Server {
     /// Returns a [`BoxFuture`](BoxFuture) run handle to the server that can be passed to an executor.
     fn run_handle(&self) -> BoxFuture<'_, Result<()>>;
+    /// Stops the server: withdraws its mDNS announcement, closes its connections and makes the running
+    /// [`run_handle`](Self::run_handle) return. A server that is not running is left as it is. Call `run_handle` again
+    /// to serve again.
+    fn stop(&self) -> BoxFuture<'_, Result<()>> {
+        Box::pin(async { Ok(()) })
+    }
     /// Returns a pointer to the [`Config`](crate::Config) of the server.
     fn config_pointer(&self) -> pointer::Config;
     /// Returns a pointer to the [`Storage`](crate::storage::Storage) of the server.
