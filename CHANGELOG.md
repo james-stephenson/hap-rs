@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.0 (2026-12-26)
 
 Cameras. `IpCameraAccessory` shows a snapshot and live video in the Home app, and `examples/ip_camera.rs` does it with
 `ffmpeg` and no camera. Tested with an iPhone 15 Pro on iOS 27.2.1. One stream runs at a time, without sound, and there
@@ -8,6 +8,26 @@ is no HomeKit Secure Video.
 
 Upgrade from 0.1.0 if you use TLV8 or data characteristics: they were not sent as base64, so no controller could use
 them. Listing pairings also failed when the storage was given a relative path. Nothing needs changing in your code.
+
+### Features
+
+- **camera:** Add an IP camera accessory with a test picture example (#131)
+- **camera:** Run live stream sessions for a controller (#130)
+- **camera:** Add TLV8 types for camera stream settings (#118)
+- **server:** Serve camera snapshots over /resource (#112)
+
+### Fixes
+
+- **camera:** Send one slice per frame so that live view plays (#135)
+- **storage:** List pairings from a relative storage directory (#133)
+- **characteristic:** Send TLV8 and data values as base64 (#116)
+
+### Other changes
+
+- Summarize the camera release (#138)
+- **roadmap:** Close the cameras phase (#137)
+- Record a decision on every open upstream item (#129)
+- Schedule the upstream issues after the cameras phase (#114)
 
 ## 0.1.0 (2026-12-25)
 
