@@ -13,6 +13,7 @@ use crate::{
     event::{Event, EventEmitter},
     pointer,
     server::Server,
+    service::HapService,
     storage::{Storage, accessory_database::AccessoryDatabase},
     transport::{http::server::Server as HttpServer, mdns::MdnsResponder},
 };
@@ -29,6 +30,17 @@ pub struct IpServer {
 }
 
 impl IpServer {
+    /// Raises the configuration number after a change inside an accessory, so that controllers read it again.
+    async fn configuration_changed(&self) -> Result<()> {
+        let mut config = self.config.lock().await;
+        config.configuration_number += 1;
+        self.storage.lock().await.save_config(&config).await?;
+        // Unlocked before announcing, which reads the configuration.
+        drop(config);
+        self.mdns_responder.lock().await.refresh().await;
+        Ok(())
+    }
+
     /// Creates a new [`IpServer`](IpServer).
     ///
     /// # Examples
@@ -265,6 +277,50 @@ impl Server for IpServer {
         }
 
         Ok(accessory)
+    }
+
+    async fn add_service(
+        &self,
+        accessory: &pointer::Accessory,
+        service: Box<dyn HapService>,
+    ) -> std::io::Result<()> {
+        let database = self.accessory_database.lock().await;
+        let mut accessory = accessory.lock().await;
+
+        let mut new_ids = vec![service.get_id()];
+        new_ids.extend(service.get_characteristics().iter().map(|c| c.get_id()));
+        let taken = accessory.get_services().iter().any(|existing| {
+            new_ids.contains(&existing.get_id())
+                || existing
+                    .get_characteristics()
+                    .iter()
+                    .any(|c| new_ids.contains(&c.get_id()))
+        });
+        if taken {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::AlreadyExists,
+                "an instance ID is already in use",
+            ));
+        }
+        accessory.add_service(service)?;
+        database.attach_events(&mut **accessory);
+        drop(accessory);
+        drop(database);
+
+        self.configuration_changed()
+            .await
+            .map_err(std::io::Error::other)
+    }
+
+    async fn remove_service(
+        &self,
+        accessory: &pointer::Accessory,
+        iid: u64,
+    ) -> std::io::Result<()> {
+        accessory.lock().await.remove_service(iid)?;
+        self.configuration_changed()
+            .await
+            .map_err(std::io::Error::other)
     }
 
     async fn remove_accessory(&self, accessory: &pointer::Accessory) -> Result<()> {

@@ -142,6 +142,11 @@ impl AccessoryDatabase {
     }
 
     /// Writes the value of a characteristic.
+    /// Lets the characteristics of an accessory that gained a service report their changes.
+    pub(crate) fn attach_events(&self, accessory: &mut dyn HapAccessory) {
+        accessory.set_event_emitter_on_characteristics(Some(self.event_emitter.clone()));
+    }
+
     /// Tells every accessory that a connection has ended.
     pub(crate) async fn connection_ended(&mut self, connection: u64) {
         for accessory in &self.accessories {

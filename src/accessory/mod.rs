@@ -49,6 +49,15 @@ pub trait HapAccessory: HapAccessorySetup + erased_serde::Serialize + Send + Syn
     ) -> Option<BoxFuture<'static, std::io::Result<Vec<u8>>>> {
         None
     }
+    /// Adds a service while the accessory is served. Only an accessory that keeps a list of services can; the others
+    /// refuse. Call it through [`Server::add_service`](crate::server::Server::add_service), which tells controllers.
+    fn add_service(&mut self, _service: Box<dyn HapService>) -> std::io::Result<()> {
+        Err(std::io::ErrorKind::Unsupported.into())
+    }
+    /// Removes the service with this instance ID, where the accessory can.
+    fn remove_service(&mut self, _iid: u64) -> std::io::Result<()> {
+        Err(std::io::ErrorKind::Unsupported.into())
+    }
     /// Called after a controller has written the value of one of the accessory's characteristics, with a number that
     /// identifies the controller's connection. An error is reported to the controller.
     fn written(

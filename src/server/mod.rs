@@ -1,6 +1,7 @@
 use async_trait::async_trait;
 use futures::future::BoxFuture;
 
+use crate::service::HapService;
 use crate::{Result, accessory::HapAccessory, pointer};
 pub use ip::IpServer;
 
@@ -29,6 +30,23 @@ pub trait Server {
     ) -> Result<pointer::Accessory>;
     /// Takes a pointer to an accessory and removes it from the server.
     async fn remove_accessory(&self, accessory: &pointer::Accessory) -> Result<()>;
+    /// Adds a service to an accessory that allows it, and tells controllers to read the accessory again. The service's
+    /// instance IDs must be new to the accessory, and its characteristics made with the accessory's ID.
+    async fn add_service(
+        &self,
+        _accessory: &pointer::Accessory,
+        _service: Box<dyn HapService>,
+    ) -> std::io::Result<()> {
+        Err(std::io::ErrorKind::Unsupported.into())
+    }
+    /// Removes a service from an accessory that allows it, and tells controllers.
+    async fn remove_service(
+        &self,
+        _accessory: &pointer::Accessory,
+        _iid: u64,
+    ) -> std::io::Result<()> {
+        Err(std::io::ErrorKind::Unsupported.into())
+    }
     // /// Every accessory must support a manufacturer-defined mechanism to restore itself to a “factory reset” state
     // where /// all pairing information is erased and restored to factory default settings. This method is doing
     // just that. async fn factory_reset(&mut self) -> Result<()>;
