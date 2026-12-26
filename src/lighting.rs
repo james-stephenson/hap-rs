@@ -194,10 +194,10 @@ pub(crate) fn now_ms() -> u64 {
 }
 
 /// A characteristic of the lightbulb service.
-fn light<'a>(
-    accessory: &'a mut dyn HapAccessory,
+fn light(
+    accessory: &mut dyn HapAccessory,
     hap_type: HapType,
-) -> Option<&'a mut dyn HapCharacteristic> {
+) -> Option<&mut dyn HapCharacteristic> {
     accessory
         .get_mut_service(HapType::Lightbulb)?
         .get_mut_characteristic(hap_type)
