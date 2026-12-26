@@ -244,7 +244,7 @@ where
             val = on_read_async().await.map_err(Error::ValueOnRead)?;
         }
         if let Some(v) = val {
-            self.set_value(v).await?;
+            self.publish_value(v).await?;
         }
 
         Ok(self.value.clone())
@@ -305,6 +305,9 @@ where
 
     /// Sets the value, runs the update callbacks and tells subscribed controllers.
     ///
+    /// This acts like a write from a controller: an `on_update` callback that sends commands to hardware sends them. Use
+    /// [`publish_value`](Self::publish_value) to report the state the hardware already has.
+    ///
     /// Fails, leaving the value as it was, when the new value is outside the limits the characteristic declares.
     pub async fn set_value(&mut self, val: T) -> Result<()> {
         self.check_limits(&val)?;
@@ -319,6 +322,29 @@ where
                 .map_err(Error::ValueOnUpdate)?;
         }
 
+        self.emit_change(&val).await;
+
+        let previous = std::mem::replace(&mut self.value, val);
+        if let Some(ref on_change) = self.on_change {
+            on_change(&json!(previous), &json!(self.value));
+        }
+
+        Ok(())
+    }
+
+    /// Stores a value the accessory reports about itself and tells subscribed controllers, without running any
+    /// callback: not `on_update`, not `on_update_async` and not `on_change`.
+    ///
+    /// Fails, leaving the value as it was, when the new value is outside the limits the characteristic declares.
+    pub async fn publish_value(&mut self, val: T) -> Result<()> {
+        self.check_limits(&val)?;
+        self.emit_change(&val).await;
+        self.value = val;
+
+        Ok(())
+    }
+
+    async fn emit_change(&self, val: &T) {
         if self.event_notifications == Some(true) {
             if let Some(ref event_emitter) = self.event_emitter {
                 event_emitter
@@ -327,18 +353,37 @@ where
                     .emit(&Event::CharacteristicValueChanged {
                         aid: self.accessory_id,
                         iid: self.id,
-                        value: wire_value(&self.format, json!(&val)),
+                        value: wire_value(&self.format, json!(val)),
                     })
                     .await;
             }
         }
+    }
 
-        let previous = std::mem::replace(&mut self.value, val);
-        if let Some(ref on_change) = self.on_change {
-            on_change(&json!(previous), &json!(self.value));
+    /// Reads a JSON value as this characteristic's type.
+    fn parse_value(&self, value: serde_json::Value) -> Result<T> {
+        // for whatever reason, the controller is setting boolean values either as a boolean or as an integer
+        if self.format == Format::Bool && value.is_number() {
+            let num_v: u8 = serde_json::from_value(value)?;
+            return match num_v {
+                0 => Ok(serde_json::from_value(json!(false))?),
+                1 => Ok(serde_json::from_value(json!(true))?),
+                _ => Err(Error::InvalidValue(self.format)),
+            };
         }
-
-        Ok(())
+        // A controller writes TLV8 and data as base64 text; an application sets the bytes themselves.
+        let decoded = match &value {
+            serde_json::Value::String(text)
+                if matches!(self.format, Format::Tlv8 | Format::Data) =>
+            {
+                BASE64_STANDARD.decode(text).ok()
+            }
+            _ => None,
+        };
+        decoded
+            .and_then(|bytes| serde_json::from_value(json!(bytes)).ok())
+            .map_or_else(|| serde_json::from_value(value), Ok)
+            .map_err(|_| Error::InvalidValue(self.format))
     }
 
     /// Returns the [`Unit`](Unit) of the characteristic.
@@ -641,8 +686,15 @@ pub trait HapCharacteristic:
     fn set_event_notifications(&mut self, event_notifications: Option<bool>);
     /// Returns the value of the characteristic.
     async fn get_value(&mut self) -> Result<serde_json::Value>;
-    /// Sets the value of the characteristic.
+    /// Sets the value of the characteristic as a write from a controller does, running the callbacks.
     async fn set_value(&mut self, value: serde_json::Value) -> Result<()>;
+    /// Stores a value the accessory reports about itself and tells subscribed controllers, without running any
+    /// callback. The default refuses, for an implementation that does not support it.
+    async fn publish_value(&mut self, _value: serde_json::Value) -> Result<()> {
+        Err(Error::ValueOnUpdate(
+            "this characteristic cannot publish a value".into(),
+        ))
+    }
     /// Returns the [`Unit`](Unit) of the characteristic.
     fn get_unit(&self) -> Option<Unit>;
     /// Sets the [`Unit`](Unit) of the characteristic.
@@ -877,33 +929,13 @@ where
     }
 
     async fn set_value(&mut self, value: serde_json::Value) -> Result<()> {
-        let v;
-        // for whatever reason, the controller is setting boolean values either as a boolean or as an integer
-        if self.format == Format::Bool && value.is_number() {
-            let num_v: u8 = serde_json::from_value(value)?;
-            if num_v == 0 {
-                v = serde_json::from_value(json!(false))?;
-            } else if num_v == 1 {
-                v = serde_json::from_value(json!(true))?;
-            } else {
-                return Err(Error::InvalidValue(Characteristic::get_format(self)));
-            }
-        } else {
-            // A controller writes TLV8 and data as base64 text; an application sets the bytes themselves.
-            let decoded = match &value {
-                serde_json::Value::String(text)
-                    if matches!(self.format, Format::Tlv8 | Format::Data) =>
-                {
-                    BASE64_STANDARD.decode(text).ok()
-                }
-                _ => None,
-            };
-            v = decoded
-                .and_then(|bytes| serde_json::from_value(json!(bytes)).ok())
-                .map_or_else(|| serde_json::from_value(value), Ok)
-                .map_err(|_| Error::InvalidValue(Characteristic::get_format(self)))?;
-        }
-        Characteristic::set_value(self, v).await
+        let value = self.parse_value(value)?;
+        Characteristic::set_value(self, value).await
+    }
+
+    async fn publish_value(&mut self, value: serde_json::Value) -> Result<()> {
+        let value = self.parse_value(value)?;
+        Characteristic::publish_value(self, value).await
     }
 
     fn get_unit(&self) -> Option<Unit> {
@@ -1092,6 +1124,109 @@ where
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::event::EventEmitter;
+    use futures::future::FutureExt;
+
+    fn brightness() -> (
+        Characteristic<u8>,
+        std::sync::Arc<std::sync::Mutex<Vec<String>>>,
+    ) {
+        let calls = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+        let mut characteristic = Characteristic::<u8> {
+            format: Format::UInt8,
+            max_value: Some(100),
+            event_notifications: Some(true),
+            ..Default::default()
+        };
+        let log = calls.clone();
+        characteristic.on_update(Some(move |_: &u8, new: &u8| {
+            log.lock().unwrap().push(format!("update {new}"));
+            Ok(())
+        }));
+        let log = calls.clone();
+        characteristic.on_update_async(Some(move |_: u8, new: u8| {
+            let log = log.clone();
+            async move {
+                log.lock().unwrap().push(format!("async {new}"));
+                Ok(())
+            }
+            .boxed()
+        }));
+        let log = calls.clone();
+        HapCharacteristic::set_on_change(
+            &mut characteristic,
+            Some(Box::new(move |_, new| {
+                log.lock().unwrap().push(format!("change {new}"));
+            })),
+        );
+        (characteristic, calls)
+    }
+
+    #[tokio::test]
+    async fn publishing_sends_the_event_and_runs_no_callback() {
+        let (mut characteristic, calls) = brightness();
+        let emitter = std::sync::Arc::new(futures::lock::Mutex::new(EventEmitter::new()));
+        let log = calls.clone();
+        emitter.lock().await.add_listener(Box::new(move |event| {
+            let log = log.clone();
+            let event = format!("{event:?}");
+            async move { log.lock().unwrap().push(event) }.boxed()
+        }));
+        characteristic.set_event_emitter(Some(emitter));
+
+        characteristic.publish_value(40).await.unwrap();
+        HapCharacteristic::publish_value(&mut characteristic, json!(50))
+            .await
+            .unwrap();
+
+        assert_eq!(characteristic.value, 50);
+        let calls = calls.lock().unwrap();
+        assert_eq!(calls.len(), 2, "{calls:?}");
+        assert!(
+            calls
+                .iter()
+                .all(|c| c.starts_with("CharacteristicValueChanged")),
+            "{calls:?}"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_published_value_outside_the_limits_is_refused() {
+        let (mut characteristic, calls) = brightness();
+
+        assert!(matches!(
+            characteristic.publish_value(101).await,
+            Err(Error::ValueAboveMaxValue)
+        ));
+
+        assert_eq!(characteristic.value, 0);
+        assert!(calls.lock().unwrap().is_empty());
+    }
+
+    #[tokio::test]
+    async fn setting_still_runs_the_callbacks() {
+        let (mut characteristic, calls) = brightness();
+
+        characteristic.set_value(10).await.unwrap();
+
+        assert_eq!(
+            *calls.lock().unwrap(),
+            ["update 10", "async 10", "change 10"]
+        );
+    }
+
+    #[tokio::test]
+    async fn a_value_from_a_read_callback_is_published() {
+        let (mut characteristic, calls) = brightness();
+
+        characteristic.on_read(Some(|| Ok(Some(20))));
+        assert_eq!(characteristic.get_value().await.unwrap(), 20);
+        characteristic.on_read(None::<fn() -> _>);
+        characteristic.on_read_async(Some(|| async { Ok(Some(30)) }.boxed()));
+        assert_eq!(characteristic.get_value().await.unwrap(), 30);
+
+        assert!(calls.lock().unwrap().is_empty());
+    }
 
     #[test]
     fn test_json_serialization() {
