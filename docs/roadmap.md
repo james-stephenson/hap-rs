@@ -103,7 +103,7 @@ Every item open upstream has a decision in [upstream.md](upstream.md). These are
 | ID | Item | Status | Issue |
 | --- | --- | --- | --- |
 | U1 | Decide on every open upstream issue and pull request | Done | [#113](https://github.com/james-stephenson/hap-rs/issues/113) |
-| U2 | Send linked services | Planned | [#119](https://github.com/james-stephenson/hap-rs/issues/119) |
+| U2 | Send linked services | Done | [#119](https://github.com/james-stephenson/hap-rs/issues/119) |
 | U3 | Replace `get_if_addrs` | Planned | [#120](https://github.com/james-stephenson/hap-rs/issues/120) |
 | U4 | Stop a server cleanly | Planned | [#121](https://github.com/james-stephenson/hap-rs/issues/121) |
 | U5 | README: pairing and troubleshooting | Planned | [#122](https://github.com/james-stephenson/hap-rs/issues/122) |
