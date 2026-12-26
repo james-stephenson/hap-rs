@@ -10,8 +10,8 @@ This file describes `main` as it is once the change carrying this version is mer
 Apple's current definitions, current stable Rust, and a small CI that can be trusted. The repository is a fork of
 `ewilken/hap-rs`.
 
-**Where it stands.** The known defects are fixed, and an iPhone 15 Pro on iOS 27.2.1 has paired with and controlled a
-light (#13) and shown live video from the camera example (#14). Next is what is worth doing from upstream (phase 8).
+**Where it stands.** The known defects are fixed, and what was worth taking from upstream is done. An iPhone 15 Pro has
+paired with and controlled a light (#13), shown live video from the camera (#14) and been rung by the doorbell (#127).
 
 **Next action:** the item marked in progress in the pinned [status issue](https://github.com/james-stephenson/hap-rs/issues/37),
 which holds the order of all work.
@@ -28,7 +28,7 @@ Read an issue and make it ready, as [issues.md](issues.md) says, before starting
 | 5 | Newer protocol stack | The newest crypto crates and hyper 1.x | Planned, partly blocked |
 | 6 | Housekeeping | The repository describes this fork, with less noise | Planned |
 | 7 | Cameras | A camera built on this crate shows a picture and live video in the Home app | Done |
-| 8 | Upstream issues | What is worth doing from upstream is done here | Planned, after cameras |
+| 8 | Upstream issues | What is worth doing from upstream is done here | Done |
 
 Each unfinished item has a GitHub issue, linked in its row. The issue is the record of
 whether the item is done; a pull request closes it with `Closes #N`.
@@ -111,7 +111,7 @@ Every item open upstream has a decision in [upstream.md](upstream.md). These are
 | U7 | Public pointer types | Done | [#124](https://github.com/james-stephenson/hap-rs/issues/124) |
 | U8 | Change callback through a trait object | Done | [#125](https://github.com/james-stephenson/hap-rs/issues/125) |
 | U9 | Add and remove services at runtime | Done | [#126](https://github.com/james-stephenson/hap-rs/issues/126) |
-| U10 | Video doorbell accessory | In progress | [#127](https://github.com/james-stephenson/hap-rs/issues/127) |
+| U10 | Video doorbell accessory | Done | [#127](https://github.com/james-stephenson/hap-rs/issues/127) |
 
 ## Not planned
 
