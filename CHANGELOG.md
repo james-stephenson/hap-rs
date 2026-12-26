@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+A controller that asks for a value back from a write now gets it, from a characteristic with the permission `wr`.
+
 Pairing with a QR code: `Config::setup_uri` gives the text to show as one.
 
 Upgrade: `Config` has a new field, `setup_id`. A `Config` literal has to set it or end in `..Default::default()`. A

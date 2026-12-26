@@ -89,6 +89,8 @@ pub struct WriteObject {
     #[serde(rename = "authData")]
     pub auth_data: Option<String>,
     pub remote: Option<bool>,
+    /// Asks for the value back, from a characteristic that permits a write response.
+    pub r: Option<bool>,
 }
 
 #[derive(Debug, Serialize)]
@@ -96,6 +98,9 @@ pub struct WriteResponseObject {
     pub iid: u64,
     pub aid: u64,
     pub status: i32,
+    /// The answer to a write that asked for one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub value: Option<serde_json::Value>,
 }
 
 #[derive(Debug, Serialize)]
