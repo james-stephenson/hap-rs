@@ -4,6 +4,8 @@ pub mod bridge;
 pub mod faucet;
 /// Heater-Cooler accessory definition.
 pub mod heater_cooler;
+/// IP Camera accessory definition.
+pub mod ip_camera;
 /// Irrigation-System accessory definition.
 pub mod irrigation_system;
 /// Lightbulb accessory definition.
