@@ -232,6 +232,8 @@ If Home does not find or cannot reach an accessory:
   is announced.
 - A paired accessory refuses to be added again. To reset it, remove it in Home, stop the program and delete its `data`
   folder.
+- On a computer with a VPN, starting a server can log "No route to host" from `libmdns`. The accessory works. To hide
+  it, turn that module off in your logging setup, for example `RUST_LOG=warn,libmdns::fsm=off` with `env_logger`.
 - After 100 wrong setup codes an accessory refuses to pair until it is restarted.
 
 ## Cameras

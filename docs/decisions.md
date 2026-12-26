@@ -56,11 +56,11 @@ passing through any srp change.
 sha2 0.10, hkdf 0.12 and srp 0.6 belong together. Moving to the newest RustCrypto crates waits for a stable srp 0.7
 (roadmap S1), because a release candidate is a poor base for the pairing code.
 
-### The libmdns IPv6 errors are fixed upstream
+### The libmdns IPv6 errors are left for later
 
-2026-12-25, the owner (#159): offer `librespot-org/libmdns` a change that starts no IPv6 responder on an IPv4 host, and
-wait for a release. No fork, because the errors are only noise (#102). Nothing is posted there before the owner has read
-it.
+2026-12-25, the owner: live with them, and post nothing to `librespot-org/libmdns`. This replaces the choice made
+earlier that day in #159, to offer the change upstream and wait. The errors are only noise, and an application can filter
+them. #102 is deferred, names what reopens it and keeps the prepared change.
 
 ## HomeKit definitions
 
