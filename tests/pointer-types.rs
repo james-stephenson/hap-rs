@@ -5,21 +5,21 @@ use std::time::Duration;
 use hap::{
     Config,
     accessory::{AccessoryInformation, lightbulb::LightbulbAccessory},
-    pointer,
+    pointers,
     server::{IpServer, Server},
     storage::FileStorage,
 };
 
 /// What an application might keep: each pointer the server hands out.
 struct Handles {
-    accessory: pointer::Accessory,
-    config: pointer::Config,
-    storage: pointer::Storage,
+    accessory: pointers::Accessory,
+    config: pointers::Config,
+    storage: pointers::Storage,
 }
 
 /// The type a custom characteristic is handed.
 #[allow(dead_code)]
-fn takes(_: Option<pointer::EventEmitter>) {}
+fn takes(_: Option<pointers::EventEmitter>) {}
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_spawned_task_can_hold_an_accessory_across_an_await() {
