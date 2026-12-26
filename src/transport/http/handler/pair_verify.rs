@@ -10,12 +10,12 @@ use generic_array::GenericArray;
 use hyper::Body;
 use log::{debug, info};
 use signature::{Signer, Verifier};
-use std::str;
+use std::{io, str};
 use uuid::Uuid;
 use x25519_dalek::{EphemeralSecret, PublicKey};
 
 use crate::{
-    pointer,
+    Error, pointer,
     tlv::{self, Encodable, Type, Value},
     transport::{hkdf_extract_and_expand, http::handler::TlvHandlerExt, tcp},
 };
@@ -245,7 +245,15 @@ async fn handle_finish(
             let uuid_str = str::from_utf8(device_pairing_id)?;
             let pairing_uuid = Uuid::parse_str(uuid_str)?;
             debug!("device pairing UUID: {:?}", pairing_uuid);
-            let pairing = storage.lock().await.load_pairing(&pairing_uuid).await?;
+            let pairing = match storage.lock().await.load_pairing(&pairing_uuid).await {
+                Ok(pairing) => pairing,
+                // No stored pairing: the controller has to pair. Other storage faults are logged by the conversion.
+                Err(Error::Io(err)) if err.kind() == io::ErrorKind::NotFound => {
+                    info!("pair verify M3: controller {pairing_uuid} is not paired");
+                    return Err(tlv::Error::Authentication);
+                }
+                Err(err) => return Err(err.into()),
+            };
             debug!("loaded pairing: {:?}", pairing);
 
             let mut device_info: Vec<u8> = Vec::new();
