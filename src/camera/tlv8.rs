@@ -37,6 +37,14 @@ impl Items {
             .map(|(_, value)| value.as_slice())
     }
 
+    /// Every item of one type, such as the entries of a list.
+    pub fn all(&self, kind: u8) -> impl Iterator<Item = &[u8]> {
+        self.0
+            .iter()
+            .filter(move |(k, _)| *k == kind)
+            .map(|(_, value)| value.as_slice())
+    }
+
     pub fn required(&self, kind: u8) -> Result<&[u8], Error> {
         self.get(kind).ok_or(Error::Missing(kind))
     }

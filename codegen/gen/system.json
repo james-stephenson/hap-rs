@@ -685,7 +685,7 @@
           "DefaultDescription": "Characteristic Value Transition Control",
           "Format": "tlv8",
           "LocalizationKey": "",
-          "Properties": 6,
+          "Properties": 134,
           "ShortUUID": "00000143"
         },
         "charging-state": {

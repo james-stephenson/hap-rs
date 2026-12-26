@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+Adaptive Lighting: `AdaptiveLightbulbAccessory` takes the schedule Home offers and follows it.
+
 A controller that asks for a value back from a write now gets it, from a characteristic with the permission `wr`.
 
 Pairing with a QR code: `Config::setup_uri` gives the text to show as one.

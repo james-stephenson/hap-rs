@@ -8,7 +8,7 @@
 //! bytes captured from an Apple controller that the tests use.
 
 mod session;
-mod tlv8;
+pub(crate) mod tlv8;
 
 pub use session::{PreparedStream, StreamHandler, StreamSessions};
 

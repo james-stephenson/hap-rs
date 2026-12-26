@@ -41,6 +41,7 @@ impl CharacteristicValueTransitionControlCharacteristic {
             perms: vec![
 				Perm::PairedRead,
 				Perm::PairedWrite,
+				Perm::WriteResponse,
             ],
             ..Default::default()
         });

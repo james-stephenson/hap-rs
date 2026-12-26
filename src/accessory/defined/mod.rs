@@ -1,3 +1,5 @@
+/// Adaptive Lighting lightbulb accessory definition.
+pub mod adaptive_lightbulb;
 /// Bridge accessory definition.
 pub mod bridge;
 /// Faucet accessory definition.
