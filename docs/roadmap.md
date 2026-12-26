@@ -10,9 +10,8 @@ This file describes `main` as it is once the change carrying this version is mer
 Apple's current definitions, current stable Rust, and a small CI that can be trusted. The repository is a fork of
 `ewilken/hap-rs`.
 
-**Where it stands.** The foundation, the current HomeKit definitions (metadata 889) and the known defects are done. An
-iPhone 15 Pro on iOS 27.2.1 paired with the `lightbulb` example, controlled it and reconnected after a restart
-(2026-12-25, [#13](https://github.com/james-stephenson/hap-rs/issues/13)). Cameras are not supported yet; that is phase 7, and the work in hand.
+**Where it stands.** The known defects are fixed, and an iPhone 15 Pro on iOS 27.2.1 has paired with and controlled a
+light (#13) and shown live video from the camera example (#14). Next is what is worth doing from upstream (phase 8).
 
 **Next action:** the item marked in progress in the pinned [status issue](https://github.com/james-stephenson/hap-rs/issues/37),
 which holds the order of all work.
@@ -28,7 +27,7 @@ Read an issue and make it ready, as [issues.md](issues.md) says, before starting
 | 4 | Proof on real devices | Pairing and control are verified with Apple hardware | Done |
 | 5 | Newer protocol stack | The newest crypto crates and hyper 1.x | Planned, partly blocked |
 | 6 | Housekeeping | The repository describes this fork, with less noise | Planned |
-| 7 | Cameras | A camera built on this crate shows a picture and live video in the Home app | In progress |
+| 7 | Cameras | A camera built on this crate shows a picture and live video in the Home app | Done |
 | 8 | Upstream issues | What is worth doing from upstream is done here | Planned, after cameras |
 
 Each unfinished item has a GitHub issue, linked in its row. The issue is the record of
@@ -95,7 +94,7 @@ Found by reading the code; write a test that shows each one before fixing it.
 | C2a | TLV8 types for the camera stream settings | Done | [#117](https://github.com/james-stephenson/hap-rs/issues/117) |
 | C2 | Negotiate live streams with a controller | Done | [#107](https://github.com/james-stephenson/hap-rs/issues/107) |
 | C3 | An IP camera accessory, with an example that streams a test picture | Done | [#108](https://github.com/james-stephenson/hap-rs/issues/108) |
-| C4 | Show a live camera in the Home app on an iPhone | Planned | [#14](https://github.com/james-stephenson/hap-rs/issues/14) |
+| C4 | Show a live camera in the Home app on an iPhone | Done | [#14](https://github.com/james-stephenson/hap-rs/issues/14) |
 
 ## Phase 8: upstream issues
 
