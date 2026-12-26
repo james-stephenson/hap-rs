@@ -55,7 +55,7 @@ impl MdnsResponder {
         drop(c);
 
         self.service = Some(self.responder.register(
-            "_hap._tcp".into(),
+            "_hap._tcp",
             &name,
             port,
             &[
@@ -63,6 +63,6 @@ impl MdnsResponder {
             ],
         ));
 
-        debug!("setting mDNS records: {:?}", &tr);
+        debug!("setting mDNS records: {:?}", tr);
     }
 }

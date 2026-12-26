@@ -45,10 +45,10 @@ impl WiFiTransportService {
         Self {
             id,
             hap_type: HapType::WiFiTransport,
-			current_transport: CurrentTransportCharacteristic::new(id + 1 + 0, accessory_id),
-			wi_fi_capabilities: WiFiCapabilitiesCharacteristic::new(id + 1 + 1, accessory_id),
-			preferred_wi_fi_list: Some(PreferredWiFiListCharacteristic::new(id + 1 + 0 + 2, accessory_id)),
-			wi_fi_configuration_control: Some(WiFiConfigurationControlCharacteristic::new(id + 1 + 1 + 2, accessory_id)),
+			current_transport: CurrentTransportCharacteristic::new(id + 1, accessory_id),
+			wi_fi_capabilities: WiFiCapabilitiesCharacteristic::new(id + 2, accessory_id),
+			preferred_wi_fi_list: Some(PreferredWiFiListCharacteristic::new(id + 3, accessory_id)),
+			wi_fi_configuration_control: Some(WiFiConfigurationControlCharacteristic::new(id + 4, accessory_id)),
 			..Default::default()
         }
     }
@@ -96,21 +96,15 @@ impl HapService for WiFiTransportService {
     }
 
     fn get_characteristic(&self, hap_type: HapType) -> Option<&dyn HapCharacteristic> {
-        for characteristic in self.get_characteristics() {
-            if characteristic.get_type() == hap_type {
-                return Some(characteristic);
-            }
-        }
-        None
+        self.get_characteristics()
+            .into_iter()
+            .find(|characteristic| characteristic.get_type() == hap_type)
     }
 
     fn get_mut_characteristic(&mut self, hap_type: HapType) -> Option<&mut dyn HapCharacteristic> {
-        for characteristic in self.get_mut_characteristics() {
-            if characteristic.get_type() == hap_type {
-                return Some(characteristic);
-            }
-        }
-        None
+        self.get_mut_characteristics()
+            .into_iter()
+            .find(|characteristic| characteristic.get_type() == hap_type)
     }
 
     fn get_characteristics(&self) -> Vec<&dyn HapCharacteristic> {

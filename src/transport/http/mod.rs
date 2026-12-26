@@ -36,6 +36,7 @@ enum ContentType {
 }
 
 impl ContentType {
+    #[allow(clippy::inherent_to_string, clippy::wrong_self_convention)] // only used to build the request line
     pub fn to_string(self) -> String {
         match self {
             ContentType::PairingTLV8 => "application/pairing+tlv8".into(),

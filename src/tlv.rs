@@ -133,6 +133,7 @@ pub enum Value {
 }
 
 impl Value {
+    #[allow(clippy::wrong_self_convention)] // consumes the value to encode it
     /// Converts a variant of `Value` to a `(u8, Vec<u8>)` tuple in the format `(Type, Value)`.
     pub fn as_tlv(self) -> (u8, Vec<u8>) {
         match self {

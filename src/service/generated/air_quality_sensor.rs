@@ -69,18 +69,18 @@ impl AirQualitySensorService {
         Self {
             id,
             hap_type: HapType::AirQualitySensor,
-			current_air_quality: CurrentAirQualityCharacteristic::new(id + 1 + 0, accessory_id),
-			nitrogen_dioxide_density: Some(NitrogenDioxideDensityCharacteristic::new(id + 1 + 0 + 1, accessory_id)),
-			ozone_density: Some(OzoneDensityCharacteristic::new(id + 1 + 1 + 1, accessory_id)),
-			pm10_density: Some(Pm10DensityCharacteristic::new(id + 1 + 2 + 1, accessory_id)),
-			pm2_5_density: Some(Pm2_5DensityCharacteristic::new(id + 1 + 3 + 1, accessory_id)),
-			sulphur_dioxide_density: Some(SulphurDioxideDensityCharacteristic::new(id + 1 + 4 + 1, accessory_id)),
-			volatile_organic_compound_density: Some(VolatileOrganicCompoundDensityCharacteristic::new(id + 1 + 5 + 1, accessory_id)),
-			name: Some(NameCharacteristic::new(id + 1 + 6 + 1, accessory_id)),
-			status_active: Some(StatusActiveCharacteristic::new(id + 1 + 7 + 1, accessory_id)),
-			status_fault: Some(StatusFaultCharacteristic::new(id + 1 + 8 + 1, accessory_id)),
-			status_low_battery: Some(StatusLowBatteryCharacteristic::new(id + 1 + 9 + 1, accessory_id)),
-			status_tampered: Some(StatusTamperedCharacteristic::new(id + 1 + 10 + 1, accessory_id)),
+			current_air_quality: CurrentAirQualityCharacteristic::new(id + 1, accessory_id),
+			nitrogen_dioxide_density: Some(NitrogenDioxideDensityCharacteristic::new(id + 2, accessory_id)),
+			ozone_density: Some(OzoneDensityCharacteristic::new(id + 3, accessory_id)),
+			pm10_density: Some(Pm10DensityCharacteristic::new(id + 4, accessory_id)),
+			pm2_5_density: Some(Pm2_5DensityCharacteristic::new(id + 5, accessory_id)),
+			sulphur_dioxide_density: Some(SulphurDioxideDensityCharacteristic::new(id + 6, accessory_id)),
+			volatile_organic_compound_density: Some(VolatileOrganicCompoundDensityCharacteristic::new(id + 7, accessory_id)),
+			name: Some(NameCharacteristic::new(id + 8, accessory_id)),
+			status_active: Some(StatusActiveCharacteristic::new(id + 9, accessory_id)),
+			status_fault: Some(StatusFaultCharacteristic::new(id + 10, accessory_id)),
+			status_low_battery: Some(StatusLowBatteryCharacteristic::new(id + 11, accessory_id)),
+			status_tampered: Some(StatusTamperedCharacteristic::new(id + 12, accessory_id)),
 			..Default::default()
         }
     }
@@ -128,21 +128,15 @@ impl HapService for AirQualitySensorService {
     }
 
     fn get_characteristic(&self, hap_type: HapType) -> Option<&dyn HapCharacteristic> {
-        for characteristic in self.get_characteristics() {
-            if characteristic.get_type() == hap_type {
-                return Some(characteristic);
-            }
-        }
-        None
+        self.get_characteristics()
+            .into_iter()
+            .find(|characteristic| characteristic.get_type() == hap_type)
     }
 
     fn get_mut_characteristic(&mut self, hap_type: HapType) -> Option<&mut dyn HapCharacteristic> {
-        for characteristic in self.get_mut_characteristics() {
-            if characteristic.get_type() == hap_type {
-                return Some(characteristic);
-            }
-        }
-        None
+        self.get_mut_characteristics()
+            .into_iter()
+            .find(|characteristic| characteristic.get_type() == hap_type)
     }
 
     fn get_characteristics(&self) -> Vec<&dyn HapCharacteristic> {

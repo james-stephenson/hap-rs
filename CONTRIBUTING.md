@@ -5,7 +5,7 @@
 Two parts of this file come from templates. Where they say something else than this part, this part is right.
 
 - **This is a fork, and `gh` uses the upstream repository by default.** Always pass `-R james-stephenson/hap-rs` to `gh issue` and `gh pr`, or the text is posted upstream.
-- **Rust is current stable, not pinned,** and `Cargo.lock` is committed. Clippy and `cargo deny` are not checked yet (#19). So before a pull request run `cargo fmt --all -- --check` and `cargo test --workspace`.
+- **Rust is current stable, not pinned,** and `Cargo.lock` is committed. So before a pull request run `cargo fmt --all -- --check`, `cargo clippy --workspace --all-targets -- -D warnings` and `cargo test --workspace`.
 - **The public interface decides the version.** The job `semver` compares it with `main`, and fails when it changed more than the title says. Mark a change that breaks a user of the crate with `!`, and say in a footer `BREAKING CHANGE:` how to adapt.
 - A release has the source; it is not published to crates.io.
 - History from before Conventional Commits is left as it is.

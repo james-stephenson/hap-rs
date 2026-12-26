@@ -1,0 +1,25 @@
+# Checked by `cargo deny check` when the dependencies change, and every week.
+[advisories]
+version = 2
+yanked = "deny"
+# An exception names the advisory, why it does not apply, and the issue that removes it.
+ignore = [
+    # curve25519-dalek 4.x, AVX-512 backend: built only with a nightly compiler, and this project uses stable. Fixed in
+    # the newer crypto stack that #15 moves to.
+    "RUSTSEC-2026-0620",
+]
+
+[licenses]
+version = 2
+private = { ignore = true }
+unused-allowed-license = "allow"
+allow = ["Apache-2.0", "BSD-3-Clause", "ISC", "MIT", "Unicode-3.0"]
+
+[bans]
+multiple-versions = "allow"
+wildcards = "deny"
+allow-wildcard-paths = true
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"

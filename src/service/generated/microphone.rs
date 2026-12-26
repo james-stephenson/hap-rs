@@ -39,8 +39,8 @@ impl MicrophoneService {
         Self {
             id,
             hap_type: HapType::Microphone,
-			mute: MuteCharacteristic::new(id + 1 + 0, accessory_id),
-			volume: Some(VolumeCharacteristic::new(id + 1 + 0 + 1, accessory_id)),
+			mute: MuteCharacteristic::new(id + 1, accessory_id),
+			volume: Some(VolumeCharacteristic::new(id + 2, accessory_id)),
 			..Default::default()
         }
     }
@@ -88,21 +88,15 @@ impl HapService for MicrophoneService {
     }
 
     fn get_characteristic(&self, hap_type: HapType) -> Option<&dyn HapCharacteristic> {
-        for characteristic in self.get_characteristics() {
-            if characteristic.get_type() == hap_type {
-                return Some(characteristic);
-            }
-        }
-        None
+        self.get_characteristics()
+            .into_iter()
+            .find(|characteristic| characteristic.get_type() == hap_type)
     }
 
     fn get_mut_characteristic(&mut self, hap_type: HapType) -> Option<&mut dyn HapCharacteristic> {
-        for characteristic in self.get_mut_characteristics() {
-            if characteristic.get_type() == hap_type {
-                return Some(characteristic);
-            }
-        }
-        None
+        self.get_mut_characteristics()
+            .into_iter()
+            .find(|characteristic| characteristic.get_type() == hap_type)
     }
 
     fn get_characteristics(&self) -> Vec<&dyn HapCharacteristic> {

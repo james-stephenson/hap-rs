@@ -4,7 +4,6 @@ repository = "james-stephenson/rust-template"
 version = "0.8.0"
 
 [exceptions]
-".github/workflows/ci.yml" = "follows current stable Rust, has the job semver, and runs without Clippy (#19) for now; see docs/decisions.md"
+".github/workflows/ci.yml" = "follows current stable Rust and has the job semver; see docs/decisions.md"
 "rust-toolchain.toml" = "the toolchain is not pinned: current stable Rust only, see docs/decisions.md"
-"deny.toml" = "cargo deny is not run yet; it comes with the Clippy work (#19)"
-"clippy.toml" = "Clippy is not run before its warnings are cleared (#19)"
+"deny.toml" = "ignores RUSTSEC-2026-0620, which affects nightly builds only, until #15"

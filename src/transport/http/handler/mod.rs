@@ -16,6 +16,7 @@ pub mod pairings;
 pub mod resource;
 
 pub trait HandlerExt {
+    #[allow(clippy::too_many_arguments)] // what every handler is given
     fn handle(
         &mut self,
         uri: Uri,
@@ -87,6 +88,7 @@ impl<T: TlvHandlerExt + Send + Sync> HandlerExt for TlvHandler<T> {
 }
 
 pub trait JsonHandlerExt {
+    #[allow(clippy::too_many_arguments)] // what every handler is given
     fn handle(
         &mut self,
         uri: Uri,

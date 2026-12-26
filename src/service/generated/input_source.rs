@@ -57,14 +57,14 @@ impl InputSourceService {
         Self {
             id,
             hap_type: HapType::InputSource,
-			configured_name: ConfiguredNameCharacteristic::new(id + 1 + 0, accessory_id),
-			input_source_type: InputSourceTypeCharacteristic::new(id + 1 + 1, accessory_id),
-			is_configured: IsConfiguredCharacteristic::new(id + 1 + 2, accessory_id),
-			name: NameCharacteristic::new(id + 1 + 3, accessory_id),
-			current_visibility_state: CurrentVisibilityStateCharacteristic::new(id + 1 + 4, accessory_id),
-			identifier: Some(IdentifierCharacteristic::new(id + 1 + 0 + 5, accessory_id)),
-			input_device_type: Some(InputDeviceTypeCharacteristic::new(id + 1 + 1 + 5, accessory_id)),
-			target_visibility_state: Some(TargetVisibilityStateCharacteristic::new(id + 1 + 2 + 5, accessory_id)),
+			configured_name: ConfiguredNameCharacteristic::new(id + 1, accessory_id),
+			input_source_type: InputSourceTypeCharacteristic::new(id + 2, accessory_id),
+			is_configured: IsConfiguredCharacteristic::new(id + 3, accessory_id),
+			name: NameCharacteristic::new(id + 4, accessory_id),
+			current_visibility_state: CurrentVisibilityStateCharacteristic::new(id + 5, accessory_id),
+			identifier: Some(IdentifierCharacteristic::new(id + 6, accessory_id)),
+			input_device_type: Some(InputDeviceTypeCharacteristic::new(id + 7, accessory_id)),
+			target_visibility_state: Some(TargetVisibilityStateCharacteristic::new(id + 8, accessory_id)),
 			..Default::default()
         }
     }
@@ -112,21 +112,15 @@ impl HapService for InputSourceService {
     }
 
     fn get_characteristic(&self, hap_type: HapType) -> Option<&dyn HapCharacteristic> {
-        for characteristic in self.get_characteristics() {
-            if characteristic.get_type() == hap_type {
-                return Some(characteristic);
-            }
-        }
-        None
+        self.get_characteristics()
+            .into_iter()
+            .find(|characteristic| characteristic.get_type() == hap_type)
     }
 
     fn get_mut_characteristic(&mut self, hap_type: HapType) -> Option<&mut dyn HapCharacteristic> {
-        for characteristic in self.get_mut_characteristics() {
-            if characteristic.get_type() == hap_type {
-                return Some(characteristic);
-            }
-        }
-        None
+        self.get_mut_characteristics()
+            .into_iter()
+            .find(|characteristic| characteristic.get_type() == hap_type)
     }
 
     fn get_characteristics(&self) -> Vec<&dyn HapCharacteristic> {

@@ -31,9 +31,9 @@ impl FileStorage {
 
             let dir_path_str = dir_path.to_str().expect("couldn't stringify current_dir");
             // create subdirectory for pairings
-            fs::create_dir_all(&format!("{}/pairings", dir_path_str))?;
+            fs::create_dir_all(format!("{}/pairings", dir_path_str))?;
             // create subdirectory for custom byte storage
-            fs::create_dir_all(&format!("{}/misc", dir_path_str))?;
+            fs::create_dir_all(format!("{}/misc", dir_path_str))?;
 
             Ok(dir_path)
         })
@@ -155,7 +155,7 @@ impl Storage for FileStorage {
         let config_bytes = self.read_bytes("config.json").await?;
         let config = serde_json::from_slice(&config_bytes)?;
 
-        debug!("loaded Config: {:?}", &config);
+        debug!("loaded Config: {:?}", config);
 
         Ok(config)
     }
@@ -173,7 +173,7 @@ impl Storage for FileStorage {
         let aid_cache_bytes = self.read_bytes("aid_cache.json").await?;
         let aid_cache = serde_json::from_slice(&aid_cache_bytes)?;
 
-        debug!("loaded AID cache: {:?}", &aid_cache);
+        debug!("loaded AID cache: {:?}", aid_cache);
 
         Ok(aid_cache)
     }
@@ -188,24 +188,24 @@ impl Storage for FileStorage {
     }
 
     async fn load_pairing(&self, id: &Uuid) -> Result<Pairing> {
-        let key = format!("pairings/{}.json", id.to_string());
+        let key = format!("pairings/{}.json", id);
         let pairing_bytes = self.read_bytes(&key).await?;
 
         let pairing = Pairing::from_bytes(&pairing_bytes)?;
 
-        debug!("loaded Pairing: {:?}", &pairing);
+        debug!("loaded Pairing: {:?}", pairing);
 
         Ok(pairing)
     }
 
     async fn save_pairing(&mut self, pairing: &Pairing) -> Result<()> {
-        let key = format!("pairings/{}.json", pairing.id.to_string());
+        let key = format!("pairings/{}.json", pairing.id);
         let pairing_bytes = pairing.as_bytes()?;
         self.write_bytes(&key, pairing_bytes).await
     }
 
     async fn delete_pairing(&mut self, id: &Uuid) -> Result<()> {
-        let key = format!("pairings/{}.json", id.to_string());
+        let key = format!("pairings/{}.json", id);
         self.remove_file(&key).await
     }
 

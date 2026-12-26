@@ -51,12 +51,12 @@ impl GarageDoorOpenerService {
         Self {
             id,
             hap_type: HapType::GarageDoorOpener,
-			current_door_state: CurrentDoorStateCharacteristic::new(id + 1 + 0, accessory_id),
-			target_door_state: TargetDoorStateCharacteristic::new(id + 1 + 1, accessory_id),
-			obstruction_detected: ObstructionDetectedCharacteristic::new(id + 1 + 2, accessory_id),
-			lock_current_state: Some(LockCurrentStateCharacteristic::new(id + 1 + 0 + 3, accessory_id)),
-			lock_target_state: Some(LockTargetStateCharacteristic::new(id + 1 + 1 + 3, accessory_id)),
-			name: Some(NameCharacteristic::new(id + 1 + 2 + 3, accessory_id)),
+			current_door_state: CurrentDoorStateCharacteristic::new(id + 1, accessory_id),
+			target_door_state: TargetDoorStateCharacteristic::new(id + 2, accessory_id),
+			obstruction_detected: ObstructionDetectedCharacteristic::new(id + 3, accessory_id),
+			lock_current_state: Some(LockCurrentStateCharacteristic::new(id + 4, accessory_id)),
+			lock_target_state: Some(LockTargetStateCharacteristic::new(id + 5, accessory_id)),
+			name: Some(NameCharacteristic::new(id + 6, accessory_id)),
 			..Default::default()
         }
     }
@@ -104,21 +104,15 @@ impl HapService for GarageDoorOpenerService {
     }
 
     fn get_characteristic(&self, hap_type: HapType) -> Option<&dyn HapCharacteristic> {
-        for characteristic in self.get_characteristics() {
-            if characteristic.get_type() == hap_type {
-                return Some(characteristic);
-            }
-        }
-        None
+        self.get_characteristics()
+            .into_iter()
+            .find(|characteristic| characteristic.get_type() == hap_type)
     }
 
     fn get_mut_characteristic(&mut self, hap_type: HapType) -> Option<&mut dyn HapCharacteristic> {
-        for characteristic in self.get_mut_characteristics() {
-            if characteristic.get_type() == hap_type {
-                return Some(characteristic);
-            }
-        }
-        None
+        self.get_mut_characteristics()
+            .into_iter()
+            .find(|characteristic| characteristic.get_type() == hap_type)
     }
 
     fn get_characteristics(&self) -> Vec<&dyn HapCharacteristic> {

@@ -45,10 +45,10 @@ impl FilterMaintenanceService {
         Self {
             id,
             hap_type: HapType::FilterMaintenance,
-			filter_change_indication: FilterChangeIndicationCharacteristic::new(id + 1 + 0, accessory_id),
-			filter_life_level: Some(FilterLifeLevelCharacteristic::new(id + 1 + 0 + 1, accessory_id)),
-			filter_reset_change_indication: Some(FilterResetChangeIndicationCharacteristic::new(id + 1 + 1 + 1, accessory_id)),
-			name: Some(NameCharacteristic::new(id + 1 + 2 + 1, accessory_id)),
+			filter_change_indication: FilterChangeIndicationCharacteristic::new(id + 1, accessory_id),
+			filter_life_level: Some(FilterLifeLevelCharacteristic::new(id + 2, accessory_id)),
+			filter_reset_change_indication: Some(FilterResetChangeIndicationCharacteristic::new(id + 3, accessory_id)),
+			name: Some(NameCharacteristic::new(id + 4, accessory_id)),
 			..Default::default()
         }
     }
@@ -96,21 +96,15 @@ impl HapService for FilterMaintenanceService {
     }
 
     fn get_characteristic(&self, hap_type: HapType) -> Option<&dyn HapCharacteristic> {
-        for characteristic in self.get_characteristics() {
-            if characteristic.get_type() == hap_type {
-                return Some(characteristic);
-            }
-        }
-        None
+        self.get_characteristics()
+            .into_iter()
+            .find(|characteristic| characteristic.get_type() == hap_type)
     }
 
     fn get_mut_characteristic(&mut self, hap_type: HapType) -> Option<&mut dyn HapCharacteristic> {
-        for characteristic in self.get_mut_characteristics() {
-            if characteristic.get_type() == hap_type {
-                return Some(characteristic);
-            }
-        }
-        None
+        self.get_mut_characteristics()
+            .into_iter()
+            .find(|characteristic| characteristic.get_type() == hap_type)
     }
 
     fn get_characteristics(&self) -> Vec<&dyn HapCharacteristic> {

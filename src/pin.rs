@@ -71,18 +71,19 @@ impl Pin {
     // }
 }
 
+#[allow(clippy::to_string_trait_impl)] // public since upstream; replacing it would break users
 impl ToString for Pin {
     fn to_string(&self) -> String {
         format!(
             "{}{}{}-{}{}-{}{}{}",
-            &self.pin[0],
-            &self.pin[1],
-            &self.pin[2],
-            &self.pin[3],
-            &self.pin[4],
-            &self.pin[5],
-            &self.pin[6],
-            &self.pin[7],
+            self.pin[0],
+            self.pin[1],
+            self.pin[2],
+            self.pin[3],
+            self.pin[4],
+            self.pin[5],
+            self.pin[6],
+            self.pin[7],
         )
     }
 }

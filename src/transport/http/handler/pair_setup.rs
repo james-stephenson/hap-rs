@@ -359,7 +359,7 @@ async fn handle_exchange(
                     .as_slice();
 
                 let device_ltpk = ed25519_dalek::VerifyingKey::from_bytes(&pub_key)?;
-                let device_signature = ed25519_dalek::Signature::from_slice(&sig)?;
+                let device_signature = ed25519_dalek::Signature::from_slice(sig)?;
 
                 let device_x = hkdf_extract_and_expand(
                     b"Pair-Setup-Controller-Sign-Salt",
@@ -394,7 +394,7 @@ async fn handle_exchange(
                     Pairing::new(pairing_uuid, Permissions::Admin, device_ltpk.to_bytes());
                 storage.lock().await.save_pairing(&pairing).await?;
 
-                debug!("pairing: {:?}", &pairing);
+                debug!("pairing: {:?}", pairing);
 
                 let accessory_x = hkdf_extract_and_expand(
                     b"Pair-Setup-Accessory-Sign-Salt",
@@ -411,7 +411,7 @@ async fn handle_exchange(
                 accessory_info.extend(config.device_ed25519_keypair.verifying_key().as_bytes());
                 let accessory_signature = config
                     .device_ed25519_keypair
-                    .sign(&accessory_info.as_slice());
+                    .sign(accessory_info.as_slice());
 
                 let encoded_sub_tlv = vec![
                     Value::Identifier(device_id),
@@ -497,11 +497,11 @@ fn verify_client_proof<D: Digest>(
     group: &SrpGroup,
 ) -> Result<Vec<u8>, tlv::Error> {
     let mut dhn = D::new();
-    dhn.update(&group.n.to_bytes_be());
+    dhn.update(group.n.to_bytes_be());
     let hn = BigUint::from_bytes_be(&dhn.finalize());
 
     let mut dhg = D::new();
-    dhg.update(&group.g.to_bytes_be());
+    dhg.update(group.g.to_bytes_be());
     let hg = BigUint::from_bytes_be(&dhg.finalize());
 
     let hng = hn.bitxor(hg);
@@ -512,7 +512,7 @@ fn verify_client_proof<D: Digest>(
 
     let mut d = D::new();
     // M = H(H(N) xor H(g), H(I), s, A, B, K)
-    d.update(&hng.to_bytes_be());
+    d.update(hng.to_bytes_be());
     d.update(&hi);
     d.update(salt);
     d.update(a_pub);

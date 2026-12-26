@@ -1,18 +1,19 @@
 name: CI
 
-# One Linux job on current stable Rust: format and tests. Clippy joins it when its warnings are cleared (#19).
+# One Linux job on current stable Rust: format, Clippy, tests, and a check of the dependencies.
 # The rest follows the rust-template repository.
 #
 # - A pull request that changes only documentation or checks skips the Rust steps; the job still reports success, so it
 #   can be a required check.
 # - A pull request can read the cache of main but not that of another pull request. So the cache is saved on main only,
 #   and main is built only when a manifest or the lock file changes. The code itself passed on its pull request.
-# - The weekly run refreshes the cache for a new stable Rust, and finds a main that no longer passes.
+# - The weekly run refreshes the cache for a new stable Rust, finds advisories published since, and a main that no
+#   longer passes.
 on:
   pull_request:
   push:
     branches: [main]
-    paths: ["**/Cargo.toml", Cargo.lock, .github/workflows/ci.yml]
+    paths: ["**/Cargo.toml", Cargo.lock, deny.toml, .github/workflows/ci.yml]
   schedule:
     - cron: "41 6 * * 1" # Mondays, 06:41 UTC
   workflow_dispatch:
@@ -58,19 +59,21 @@ jobs:
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
         run: |
-          code=true
+          code=true; deps=true
           if [ -n "$BASE" ]; then
             files="$(git diff --name-only "$BASE...HEAD")"
             standards='^(docs/|\.githooks/|\.github/|commitlint\.config\.mjs$|[^/]*\.md$)'
             echo "$files" | grep -vE "$standards" | grep -q . || code=false
             echo "$files" | grep -qxF '.github/workflows/ci.yml' && code=true
+            echo "$files" | grep -qE '(^|/)Cargo\.(toml|lock)$|^deny\.toml$|^\.github/workflows/ci\.yml$' || deps=false
           fi
           echo "code=$code" >> "$GITHUB_OUTPUT"
-          echo "Rust steps: $code"
+          echo "deps=$deps" >> "$GITHUB_OUTPUT"
+          echo "Rust steps: $code, dependency check: $deps"
       # The runner's stable can lag a release, so update to the current one.
       - name: Current stable Rust
         if: steps.changed.outputs.code == 'true'
-        run: rustup update stable --no-self-update && rustup component add rustfmt && rustc --version
+        run: rustup update stable --no-self-update && rustup component add rustfmt clippy && rustc --version
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         if: steps.changed.outputs.code == 'true'
         with:
@@ -79,10 +82,20 @@ jobs:
       - name: Format
         if: steps.changed.outputs.code == 'true'
         run: cargo fmt --all -- --check
+      - name: Clippy
+        if: steps.changed.outputs.code == 'true'
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
       # Builds the library, examples and hap-codegen, and runs unit and doc tests.
       - name: Test
         if: steps.changed.outputs.code == 'true'
         run: cargo test --workspace --locked
+      - uses: taiki-e/install-action@f3a5dec8ce3745cc672898b7480dc5425573cb87 # v2.91.8
+        if: steps.changed.outputs.deps == 'true'
+        with:
+          tool: cargo-deny@0.22.3
+      - name: Dependencies
+        if: steps.changed.outputs.deps == 'true'
+        run: cargo deny check
 
   # Compares the public interface of the crate with main. A change that breaks a user of the crate has to say so in the
   # title of the pull request, because the title decides the next version (docs/releases.md). A job of its own, so that
