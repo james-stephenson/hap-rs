@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.0 (2026-12-26)
 
 A video doorbell (`VideoDoorbellAccessory`), tested with an iPhone 15 Pro. `Server::stop` shuts a server down cleanly,
 services can be added and removed while it runs, and a characteristic can be watched through its trait object.
@@ -8,6 +8,27 @@ services can be added and removed while it runs, and a characteristic can be wat
 Upgrade from 0.2.0: linked services were never sent, so television inputs and other links did not work, and adding or
 removing accessories while running did not reach Home. Nothing needs changing in your code. Stopping or dropping a server
 now closes its open connections.
+
+### Features
+
+- **camera:** Add a video doorbell accessory (#150)
+- **server:** Add and remove services while the server runs (#149)
+- **characteristic:** Watch changes through the trait object (#146)
+- Let applications name the pointer types (#145)
+- **examples:** Report the current state of the lock and thermostat (#144)
+- **server:** Stop a running server cleanly (#142)
+
+### Fixes
+
+- **server:** Tell controllers when accessories change (#148)
+- **service:** Send linked services to controllers (#140)
+
+### Other changes
+
+- Summarize the release with the upstream work (#152)
+- **roadmap:** Close the upstream phase (#151)
+- Say how to pair and troubleshoot an accessory (#143)
+- **deps:** Replace get_if_addrs with if-addrs (#141)
 
 ## 0.2.0 (2026-12-26)
 
