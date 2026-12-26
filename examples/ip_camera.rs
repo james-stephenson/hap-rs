@@ -1,5 +1,7 @@
 //! A camera that shows a test picture, sent with `ffmpeg`, so that no camera hardware is needed.
 //!
+//! With `-- --doorbell` it is a video doorbell, which `kill -USR1 <its process ID>` rings.
+//!
 //! Install `ffmpeg` with H.264 support, run `cargo run --example ip_camera` and add the camera in the Home app with the
 //! code 111-22-333. The video has no sound.
 
@@ -18,6 +20,7 @@ use hap::{
     accessory::{
         AccessoryCategory, AccessoryInformation,
         ip_camera::{Camera, IpCameraAccessory},
+        video_doorbell::VideoDoorbellAccessory,
     },
     camera::{
         AudioCodec, Endpoint, PreparedStream, Resolution, SampleRate, SelectedStreamConfiguration,
@@ -310,19 +313,29 @@ async fn main() -> Result<()> {
     };
 
     let picture = Arc::new(TestPicture::default());
-    let camera = IpCameraAccessory::new(
-        1,
-        AccessoryInformation {
-            name: "Acme Camera".into(),
-            ..Default::default()
-        },
-        picture.clone(),
-        &video,
-        &audio,
-    )
-    .await?;
+    // As a doorbell it is another device, with its own name, ID and saved state.
+    let doorbell = std::env::args().any(|argument| argument == "--doorbell");
+    let (name, category, id_end, data) = if doorbell {
+        (
+            "Acme Doorbell",
+            AccessoryCategory::VideoDoorbell,
+            62,
+            "data/video_doorbell",
+        )
+    } else {
+        (
+            "Acme Camera",
+            AccessoryCategory::IpCamera,
+            61,
+            "data/ip_camera",
+        )
+    };
+    let information = AccessoryInformation {
+        name: name.into(),
+        ..Default::default()
+    };
 
-    let mut storage = FileStorage::new(concat!("data/", env!("CARGO_CRATE_NAME"))).await?;
+    let mut storage = FileStorage::new(data).await?;
     let config = match storage.load_config().await {
         Ok(mut config) => {
             config.redetermine_local_ip();
@@ -332,9 +345,9 @@ async fn main() -> Result<()> {
         Err(_) => {
             let config = Config {
                 pin: Pin::new([1, 1, 1, 2, 2, 3, 3, 3])?,
-                name: "Acme Camera".into(),
-                device_id: MacAddress::from([10, 20, 30, 40, 50, 61]),
-                category: AccessoryCategory::IpCamera,
+                name: name.into(),
+                device_id: MacAddress::from([10, 20, 30, 40, 50, id_end]),
+                category,
                 ..Default::default()
             };
             storage.save_config(&config).await?;
@@ -343,7 +356,37 @@ async fn main() -> Result<()> {
     };
 
     let server = IpServer::new(config, storage).await?;
-    server.add_accessory(camera).await?;
+    if doorbell {
+        let accessory =
+            VideoDoorbellAccessory::new(1, information, picture.clone(), &video, &audio).await?;
+        let accessory = server.add_accessory(accessory).await?;
+        #[cfg(unix)]
+        tokio::spawn(async move {
+            use hap::{HapType, serde_json::json};
+            use tokio::signal::unix::{SignalKind, signal};
+            let Ok(mut pressed) = signal(SignalKind::user_defined1()) else {
+                return;
+            };
+            while pressed.recv().await.is_some() {
+                println!("ding dong");
+                let mut accessory = accessory.lock().await;
+                let button = accessory
+                    .get_mut_service(HapType::Doorbell)
+                    .and_then(|service| {
+                        service.get_mut_characteristic(HapType::ProgrammableSwitchEvent)
+                    });
+                if let Some(button) = button {
+                    if let Err(e) = button.set_value(json!(0)).await {
+                        eprintln!("could not ring: {e}");
+                    }
+                }
+            }
+        });
+    } else {
+        let camera =
+            IpCameraAccessory::new(1, information, picture.clone(), &video, &audio).await?;
+        server.add_accessory(camera).await?;
+    }
 
     // Being told to stop ends any stream before the program exits, so that no ffmpeg is left running.
     tokio::select! {

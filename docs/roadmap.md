@@ -111,7 +111,7 @@ Every item open upstream has a decision in [upstream.md](upstream.md). These are
 | U7 | Public pointer types | Done | [#124](https://github.com/james-stephenson/hap-rs/issues/124) |
 | U8 | Change callback through a trait object | Done | [#125](https://github.com/james-stephenson/hap-rs/issues/125) |
 | U9 | Add and remove services at runtime | Done | [#126](https://github.com/james-stephenson/hap-rs/issues/126) |
-| U10 | Video doorbell accessory | Planned | [#127](https://github.com/james-stephenson/hap-rs/issues/127) |
+| U10 | Video doorbell accessory | In progress | [#127](https://github.com/james-stephenson/hap-rs/issues/127) |
 
 ## Not planned
 
