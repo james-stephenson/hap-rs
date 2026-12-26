@@ -118,6 +118,10 @@ fn video_arguments(
         "ultrafast",
         "-tune",
         "zerolatency",
+        // One slice per frame. `zerolatency` would cut each into a slice per processor core, and an iPhone then never
+        // accepts a key frame.
+        "-x264-params",
+        "sliced-threads=0",
         "-profile:v",
         profile,
         "-level:v",
@@ -234,6 +238,25 @@ impl Camera for TestPicture {
     }
 }
 
+/// Waits for Ctrl-C or, on Unix, a termination signal such as a service manager sends.
+async fn told_to_stop() {
+    #[cfg(unix)]
+    {
+        use tokio::signal::unix::{SignalKind, signal};
+        match signal(SignalKind::terminate()) {
+            Ok(mut terminate) => tokio::select! {
+                _ = tokio::signal::ctrl_c() => {},
+                _ = terminate.recv() => {},
+            },
+            Err(_) => {
+                let _ = tokio::signal::ctrl_c().await;
+            }
+        }
+    }
+    #[cfg(not(unix))]
+    let _ = tokio::signal::ctrl_c().await;
+}
+
 #[tokio::main]
 async fn main() -> Result<()> {
     std::env::set_var("RUST_LOG", "hap=debug");
@@ -322,10 +345,10 @@ async fn main() -> Result<()> {
     let server = IpServer::new(config, storage).await?;
     server.add_accessory(camera).await?;
 
-    // Ctrl-C ends any stream before the program exits, so that no ffmpeg is left running.
+    // Being told to stop ends any stream before the program exits, so that no ffmpeg is left running.
     tokio::select! {
         result = server.run_handle() => result?,
-        _ = tokio::signal::ctrl_c() => {},
+        _ = told_to_stop() => {},
     }
     let sessions: Vec<_> = picture.streams.lock().await.keys().copied().collect();
     for session in sessions {
