@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+A video doorbell (`VideoDoorbellAccessory`), tested with an iPhone 15 Pro. `Server::stop` shuts a server down cleanly,
+services can be added and removed while it runs, and a characteristic can be watched through its trait object.
+
+Upgrade from 0.2.0: linked services were never sent, so television inputs and other links did not work, and adding or
+removing accessories while running did not reach Home. Nothing needs changing in your code. Stopping or dropping a server
+now closes its open connections.
+
 ## 0.2.0 (2026-12-26)
 
 Cameras. `IpCameraAccessory` shows a snapshot and live video in the Home app, and `examples/ip_camera.rs` does it with
