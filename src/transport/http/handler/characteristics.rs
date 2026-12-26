@@ -1,5 +1,5 @@
 use futures::future::{BoxFuture, FutureExt};
-use hyper::{Body, Response, StatusCode, Uri};
+use hyper::{Response, StatusCode, Uri};
 use log::error;
 use std::collections::HashMap;
 use url::form_urlencoded;
@@ -10,6 +10,7 @@ use crate::{
         CharacteristicResponseBody, ReadResponseObject, Status, WriteObject, WriteResponseObject,
         handler::JsonHandlerExt, json_response, status_response,
     },
+    transport::http::{RequestBody, ResponseBody, read_body},
 };
 
 pub struct GetCharacteristics;
@@ -24,14 +25,14 @@ impl JsonHandlerExt for GetCharacteristics {
     fn handle(
         &mut self,
         uri: Uri,
-        _: Body,
+        _: RequestBody,
         _: pointer::ControllerId,
         event_subscriptions: pointer::EventSubscriptions,
         _: pointer::Config,
         _: pointer::Storage,
         accessory_database: pointer::AccessoryDatabase,
         _: pointer::EventEmitter,
-    ) -> BoxFuture<'_, Result<Response<Body>>> {
+    ) -> BoxFuture<'_, Result<Response<ResponseBody>>> {
         async move {
             if let Some(query) = uri.query() {
                 let mut resp_body = CharacteristicResponseBody::<ReadResponseObject> {
@@ -128,16 +129,16 @@ impl JsonHandlerExt for UpdateCharacteristics {
     fn handle(
         &mut self,
         _: Uri,
-        body: Body,
+        body: RequestBody,
         _: pointer::ControllerId,
         event_subscriptions: pointer::EventSubscriptions,
         _: pointer::Config,
         _: pointer::Storage,
         accessories: pointer::AccessoryDatabase,
         _: pointer::EventEmitter,
-    ) -> BoxFuture<'_, Result<Response<Body>>> {
+    ) -> BoxFuture<'_, Result<Response<ResponseBody>>> {
         async move {
-            let body_bytes = hyper::body::to_bytes(body).await?;
+            let body_bytes = read_body(body).await?;
 
             let write_body: CharacteristicResponseBody<WriteObject> =
                 serde_json::from_slice(&body_bytes[..])?;
@@ -201,12 +202,16 @@ mod tests {
     use std::sync::{Arc, RwLock};
 
     use super::*;
+    use http_body_util::StreamBody;
+    use hyper::body::{Bytes, Frame};
+
     use crate::{
         Config,
         accessory::{AccessoryInformation, lightbulb::LightbulbAccessory},
         characteristic::{HapCharacteristic, Perm},
         event::EventEmitter,
         storage::{FileStorage, Storage, accessory_database::AccessoryDatabase},
+        transport::http::{full_body, read_body, request_body},
     };
 
     /// hyper hands over a request body in pieces, for example one per encrypted frame.
@@ -221,12 +226,12 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("hap-body-test-{}", std::process::id()));
         let storage: Box<dyn Storage> = Box::new(FileStorage::new(&dir).await.unwrap());
         let json = format!(r#"{{"characteristics":[{{"aid":1,"iid":{iid},"value":true}}]}}"#);
-        let (mut sender, body) = Body::channel();
-        tokio::spawn(async move {
-            for piece in json.as_bytes().chunks(20) {
-                sender.send_data(piece.to_vec().into()).await.unwrap();
-            }
-        });
+        let pieces: Vec<std::result::Result<Frame<Bytes>, hyper::Error>> = json
+            .as_bytes()
+            .chunks(20)
+            .map(|piece| Ok(Frame::data(Bytes::copy_from_slice(piece))))
+            .collect();
+        let body = request_body(StreamBody::new(futures::stream::iter(pieces)));
 
         let response = UpdateCharacteristics::new()
             .handle(
@@ -259,7 +264,7 @@ mod tests {
         let response = UpdateCharacteristics::new()
             .handle(
                 Uri::from_static("/characteristics"),
-                Body::from(json),
+                full_body(json),
                 Arc::new(RwLock::new(None)),
                 Arc::new(Mutex::new(vec![])),
                 Arc::new(Mutex::new(Config::default())),
@@ -270,7 +275,7 @@ mod tests {
             .await
             .unwrap();
         let status = response.status();
-        let body = hyper::body::to_bytes(response.into_body()).await.unwrap();
+        let body = read_body(response.into_body()).await.unwrap();
         (status, body.to_vec())
     }
 
@@ -324,7 +329,7 @@ mod tests {
             let response = GetCharacteristics::new()
                 .handle(
                     uri.clone(),
-                    Body::empty(),
+                    full_body(Bytes::new()),
                     Arc::new(RwLock::new(None)),
                     Arc::new(Mutex::new(subscriptions)),
                     Arc::new(Mutex::new(Config::default())),
@@ -334,7 +339,7 @@ mod tests {
                 )
                 .await
                 .unwrap();
-            let body = hyper::body::to_bytes(response.into_body()).await.unwrap();
+            let body = read_body(response.into_body()).await.unwrap();
             let body: serde_json::Value = serde_json::from_slice(&body).unwrap();
             assert_eq!(
                 body["characteristics"][0]["ev"],

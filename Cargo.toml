@@ -37,7 +37,9 @@ futures = "0.3"
 generic-array = { version = "1", features = ["compat-0_14"] }
 if-addrs = "0.14"
 hkdf = "0.12"
-hyper = { version = "0.14", features = ["server", "http1"] }
+hyper = { version = "1", features = ["server", "http1"] }
+hyper-util = { version = "0.1", features = ["tokio"] }
+http-body-util = "0.1"
 libmdns = "0.10"
 log = "0.4"
 num = "0.4"

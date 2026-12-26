@@ -3,16 +3,12 @@ use futures::{
     future::{self, BoxFuture, Either, Future, FutureExt, TryFutureExt},
     lock::Mutex,
 };
-use hyper::{Body, Method, Request, Response, StatusCode, server::conn::Http, service::Service};
-use log::{debug, error, info};
-use std::{
-    io,
-    net::SocketAddr,
-    pin::Pin,
-    sync::Arc,
-    task::{Context, Poll},
-    time::Duration,
+use hyper::{
+    Method, Request, Response, StatusCode, body::Incoming, server::conn::http1, service::Service,
 };
+use hyper_util::rt::TokioIo;
+use log::{debug, error, info};
+use std::{io, net::SocketAddr, pin::Pin, sync::Arc, time::Duration};
 use tokio::{net::TcpListener, sync::watch};
 
 use crate::{
@@ -22,7 +18,7 @@ use crate::{
     storage::accessory_database::connection_id,
     transport::{
         http::{
-            EventObject, Status, event_response,
+            EventObject, ResponseBody, Status, event_response,
             handler::{
                 HandlerExt, JsonHandler, TlvHandler,
                 accessories::Accessories,
@@ -33,7 +29,7 @@ use crate::{
                 pairings::Pairings,
                 resource::Resource,
             },
-            json_response, status_response,
+            json_response, request_body, status_response,
         },
         tcp::{EncryptedStream, Session, StreamWrapper},
     },
@@ -136,7 +132,7 @@ where
 }
 
 /// HAP's answer to a request on a connection that has not completed pair verify.
-fn unverified_response() -> Result<Response<Body>> {
+fn unverified_response() -> Result<Response<ResponseBody>> {
     let body = serde_json::to_vec(
         &serde_json::json!({ "status": Status::InsufficientPrivileges as i32 }),
     )?;
@@ -144,17 +140,13 @@ fn unverified_response() -> Result<Response<Body>> {
     json_response(body, status)
 }
 
-impl Service<Request<Body>> for Api {
+impl Service<Request<Incoming>> for Api {
     type Error = Error;
     type Future =
         Pin<Box<dyn Future<Output = std::result::Result<Self::Response, Self::Error>> + Send>>;
-    type Response = Response<Body>;
+    type Response = Response<ResponseBody>;
 
-    fn poll_ready(&mut self, _cx: &mut Context<'_>) -> Poll<std::result::Result<(), Self::Error>> {
-        Poll::Ready(Ok(()))
-    }
-
-    fn call(&mut self, req: Request<Body>) -> Self::Future {
+    fn call(&self, req: Request<Incoming>) -> Self::Future {
         let (parts, body) = req.into_parts();
         let method = parts.method;
         let uri = parts.uri;
@@ -214,7 +206,7 @@ impl Service<Request<Body>> for Api {
                         .await
                         .handle(
                             uri,
-                            body,
+                            request_body(body),
                             controller_id,
                             event_subscriptions,
                             config,
@@ -392,11 +384,11 @@ impl Server {
                         .boxed()
                     }));
 
-                let mut http = Http::new();
-                http.http1_only(true);
-                http.http1_half_close(true);
-                http.http1_keep_alive(true);
-                http.http1_preserve_header_case(true);
+                // No timer is set, so no timeout ends a connection that a controller keeps open and idle.
+                let mut http = http1::Builder::new();
+                http.half_close(true)
+                    .keep_alive(true)
+                    .preserve_header_case(true);
 
                 // Both halves of the connection are dropped, which closes the socket, when the server is stopped.
                 let mut closed = stopped.clone();
@@ -406,7 +398,7 @@ impl Server {
                 });
                 let mut closed = stopped.clone();
                 let connection = http
-                    .serve_connection(stream_wrapper, api)
+                    .serve_connection(TokioIo::new(stream_wrapper), api)
                     .map_err(|e| error!("{:?}", e));
                 let event_emitter_ = event_emitter.clone();
                 tokio::spawn(async move {

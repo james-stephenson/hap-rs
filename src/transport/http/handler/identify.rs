@@ -1,9 +1,10 @@
 use futures::future::{BoxFuture, FutureExt};
-use hyper::{Body, Response, StatusCode, Uri};
+use hyper::{Response, StatusCode, Uri};
 use serde_json::json;
 
 use crate::{
     HapType, Result, pointer,
+    transport::http::{RequestBody, ResponseBody},
     transport::http::{Status, handler::JsonHandlerExt, json_response, status_response},
 };
 
@@ -19,14 +20,14 @@ impl JsonHandlerExt for Identify {
     fn handle(
         &mut self,
         _: Uri,
-        _: Body,
+        _: RequestBody,
         _: pointer::ControllerId,
         _: pointer::EventSubscriptions,
         _: pointer::Config,
         storage: pointer::Storage,
         accessory_database: pointer::AccessoryDatabase,
         _: pointer::EventEmitter,
-    ) -> BoxFuture<'_, Result<Response<Body>>> {
+    ) -> BoxFuture<'_, Result<Response<ResponseBody>>> {
         let storage = storage.clone();
         let accessory_database = accessory_database.clone();
 

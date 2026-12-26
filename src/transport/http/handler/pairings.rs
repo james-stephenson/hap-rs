@@ -1,5 +1,4 @@
 use futures::future::{BoxFuture, FutureExt};
-use hyper::Body;
 use log::{debug, info};
 use std::{ops::Deref, str};
 use uuid::Uuid;
@@ -10,6 +9,7 @@ use crate::{
     pointer,
     tlv::{self, Type, Value},
     transport::http::handler::TlvHandlerExt,
+    transport::http::{RequestBody, read_body},
 };
 
 pub struct Pairings;
@@ -49,9 +49,9 @@ impl TlvHandlerExt for Pairings {
     type ParseResult = HandlerType;
     type Result = tlv::Container;
 
-    fn parse(&self, body: Body) -> BoxFuture<'_, Result<HandlerType, tlv::ErrorContainer>> {
+    fn parse(&self, body: RequestBody) -> BoxFuture<'_, Result<HandlerType, tlv::ErrorContainer>> {
         async {
-            let body_bytes = hyper::body::to_bytes(body).await.map_err(|_| {
+            let body_bytes = read_body(body).await.map_err(|_| {
                 tlv::ErrorContainer::new(StepNumber::Unknown as u8, tlv::Error::Unknown)
             })?;
 

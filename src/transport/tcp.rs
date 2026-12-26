@@ -85,10 +85,17 @@ impl AsyncRead for StreamWrapper {
     ) -> Poll<std::result::Result<(), io::Error>> {
         let stream_wrapper = Pin::into_inner(self);
 
-        match stream_wrapper.poll_receiver(cx) {
+        // What an earlier, smaller read left over is handed out before anything more is waited for.
+        let received = if stream_wrapper.incoming_buf.is_empty() {
+            stream_wrapper.poll_receiver(cx)
+        } else {
+            Poll::Ready(stream_wrapper.incoming_buf.len())
+        };
+
+        match received {
             Poll::Pending => Poll::Pending,
             Poll::Ready(_r_len) => {
-                let r_len = min(buf.capacity(), stream_wrapper.incoming_buf.len());
+                let r_len = min(buf.remaining(), stream_wrapper.incoming_buf.len());
                 buf.put_slice(&stream_wrapper.incoming_buf[..r_len]);
                 stream_wrapper.incoming_buf.advance(r_len);
 

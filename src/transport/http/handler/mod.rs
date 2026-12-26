@@ -1,9 +1,10 @@
 use futures::future::{BoxFuture, FutureExt};
-use hyper::{self, Body, Response, StatusCode, Uri};
+use hyper::{self, Response, StatusCode, Uri};
 
 use crate::{
     Error, Result, pointer,
     tlv::{self, Encodable},
+    transport::http::{RequestBody, ResponseBody},
     transport::http::{status_response, tlv_response},
 };
 
@@ -20,14 +21,14 @@ pub trait HandlerExt {
     fn handle(
         &mut self,
         uri: Uri,
-        body: Body,
+        body: RequestBody,
         controller_id: pointer::ControllerId,
         event_subscriptions: pointer::EventSubscriptions,
         config: pointer::Config,
         storage: pointer::Storage,
         accessory_database: pointer::AccessoryDatabase,
         event_emitter: pointer::EventEmitter,
-    ) -> BoxFuture<'_, Result<Response<Body>>>;
+    ) -> BoxFuture<'_, Result<Response<ResponseBody>>>;
 }
 
 pub trait TlvHandlerExt {
@@ -36,7 +37,7 @@ pub trait TlvHandlerExt {
 
     fn parse(
         &self,
-        body: Body,
+        body: RequestBody,
     ) -> BoxFuture<'_, std::result::Result<Self::ParseResult, tlv::ErrorContainer>>;
     fn handle(
         &mut self,
@@ -61,14 +62,14 @@ impl<T: TlvHandlerExt + Send + Sync> HandlerExt for TlvHandler<T> {
     fn handle(
         &mut self,
         _: Uri,
-        body: Body,
+        body: RequestBody,
         controller_id: pointer::ControllerId,
         _: pointer::EventSubscriptions,
         config: pointer::Config,
         storage: pointer::Storage,
         _: pointer::AccessoryDatabase,
         event_emitter: pointer::EventEmitter,
-    ) -> BoxFuture<'_, Result<Response<Body>>> {
+    ) -> BoxFuture<'_, Result<Response<ResponseBody>>> {
         async move {
             let response = match self.0.parse(body).await {
                 Err(e) => e.encode(),
@@ -92,14 +93,14 @@ pub trait JsonHandlerExt {
     fn handle(
         &mut self,
         uri: Uri,
-        body: Body,
+        body: RequestBody,
         controller_id: pointer::ControllerId,
         event_subscriptions: pointer::EventSubscriptions,
         config: pointer::Config,
         storage: pointer::Storage,
         accessory_database: pointer::AccessoryDatabase,
         event_emitter: pointer::EventEmitter,
-    ) -> BoxFuture<'_, Result<Response<Body>>>;
+    ) -> BoxFuture<'_, Result<Response<ResponseBody>>>;
 }
 
 #[derive(Debug)]
@@ -115,14 +116,14 @@ impl<T: JsonHandlerExt + Send + Sync> HandlerExt for JsonHandler<T> {
     fn handle(
         &mut self,
         uri: Uri,
-        body: Body,
+        body: RequestBody,
         controller_id: pointer::ControllerId,
         event_subscriptions: pointer::EventSubscriptions,
         config: pointer::Config,
         storage: pointer::Storage,
         accessory_database: pointer::AccessoryDatabase,
         event_emitter: pointer::EventEmitter,
-    ) -> BoxFuture<'_, Result<Response<Body>>> {
+    ) -> BoxFuture<'_, Result<Response<ResponseBody>>> {
         async move {
             match self
                 .0
