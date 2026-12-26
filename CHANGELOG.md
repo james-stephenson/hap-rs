@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+Cameras. `IpCameraAccessory` shows a snapshot and live video in the Home app, and `examples/ip_camera.rs` does it with
+`ffmpeg` and no camera. Tested with an iPhone 15 Pro on iOS 27.2.1. One stream runs at a time, without sound, and there
+is no HomeKit Secure Video.
+
+Upgrade from 0.1.0 if you use TLV8 or data characteristics: they were not sent as base64, so no controller could use
+them. Listing pairings also failed when the storage was given a relative path. Nothing needs changing in your code.
+
 ## 0.1.0 (2026-12-25)
 
 Tested with an iPhone 15 Pro on iOS 27.2.1: pairing, control, and reconnecting after a restart. It fixes defects in
