@@ -47,8 +47,8 @@ One more label, `status`, belongs only to the pinned status issue. There are no 
 
 | Label | Meaning | Rule |
 | --- | --- | --- |
-| `needs-detail` | The issue does not meet section 6 | Work must not start |
-| `blocked` | It cannot start yet | The body names the issue or event under "Depends on" |
+| `needs-detail` | The issue does not meet section 6 | Work must not start, and no pull request may link it with `Closes #N` or `Refs #N` |
+| `blocked` | It cannot start yet | The body names the issue, version, or event under "Depends on". Use `Refs #N` (not `Closes #N`) if a partial change ships while still blocked |
 | `deferred` | A choice was made to wait | The body names the condition that reopens it |
 | `P1`, `P2`, `P3` | Severity of a bug | Every bug has exactly one; no other type has one |
 
@@ -144,6 +144,8 @@ Rules for the whole body:
 | Decision is made | The pull request that records it in `docs/decisions.md` says `Closes #N`. Nothing else closes it, see below |
 | Will not be done, is not a fault, or is replaced | Closed as not planned, with a comment that gives the reason or the replacing number |
 | Same as another | Closed as a duplicate of that number |
+
+- **Workarounds and pre-releases do not close a blocked issue.** If a pull request adopts a pre-release (for example, `0.7.0-rc.3`) or partial mitigation while a stable upstream release is still pending, link it with `Refs #N`, keep the `blocked` label, and update the issue body to state what remains before closing.
 
 ### Issue status
 
@@ -305,6 +307,28 @@ The `conventional` check runs it on every pull request, with the script and the 
 | `Issue: none, <reason>` | A reason. Only for a change too small to describe, such as a typo |
 
 After correcting an issue, run the failed job again; the issue is read each time.
+
+### Before opening or updating a pull request
+
+Run every check below before pushing or opening the pull request. Do not wait for CI to discover a missing section or label:
+
+1. **Pull request description headings.** Include all five exact `##` headings, each non-empty:
+   - `## Summary`
+   - `## Why`
+   - `## Changes`
+   - `## Testing`
+   - `## Risk and rollback`
+2. **Documentation line.** Either change at least one file under `docs/` in the pull request, or include this exact standalone line in the description:
+   - `Docs: no state change`
+3. **Link type (`Closes #N` vs. `Refs #N`).**
+   - Use `Closes #N` **only** when the merge satisfies every acceptance criterion on `#N` and `#N` has neither `needs-detail` nor `blocked`.
+   - Use `Refs #N` when the pull request is partial, uses a workaround or pre-release (such as an `-rc` dependency), or leaves work waiting on an external blocker. Do **not** remove `blocked` just to make a `Closes #N` merge pass.
+4. **Validate every linked issue first.** `Refs #N` enforces the same issue structure rules as `Closes #N`—it only skips the `blocked` check. Run:
+   ```sh
+   python3 .github/check_issues.py N
+   ```
+   and confirm exit code `0` **before** opening the pull request or re-running the `conventional` job.
+5. **Never remove `needs-detail` without passing the checker.** First fill in every required `##` section for the issue's type in the exact order listed in section 6 (for `blocked` issues, `## Depends on` must name the specific issue, version, or external event—never `None`). Only then remove `needs-detail`, and immediately re-run `python3 .github/check_issues.py N`.
 
 ## 13. A complete example
 
