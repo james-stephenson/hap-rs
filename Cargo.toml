@@ -29,32 +29,30 @@ async-trait = "0.1"
 base64 = "0.22"
 byteorder = "1.5"
 bytes = "1.0"
-chacha20poly1305 = "0.10"
-ed25519-dalek = { version = "2.0", features = ["std", "serde"] }
+chacha20poly1305 = "0.11"
+ed25519-dalek = { version = "3.0", features = ["serde"] }
 erased-serde = "0.4"
 macaddr = { version = "1.0.1", features = ["serde"] }
 futures = "0.3"
-generic-array = { version = "1", features = ["compat-0_14"] }
 if-addrs = "0.14"
-hkdf = "0.12"
+hkdf = "0.13"
 hyper = { version = "1", features = ["server", "http1"] }
 hyper-util = { version = "0.1", features = ["tokio"] }
 http-body-util = "0.1"
 libmdns = "0.10"
 log = "0.4"
-num = "0.4"
-rand = { version = "0.9", features = [ "os_rng" ] }
-rand_core = { version = "0.9", features = [ "os_rng" ] }
+rand = "0.10"
+rand_core = "0.10"
 serde = { version = "1.0", features = ["rc", "derive"] }
 serde_json = "1.0"
-sha2 = "0.10"
-signature = "2.2"
-srp = "0.6"
+sha2 = "0.11"
+signature = "3.0"
+srp = "0.7.0-rc.3"
 thiserror = "2.0"
 tokio = { version = "1.48", features = ["net", "sync", "time"] }
 url = "2.5"
 uuid = { version = "1.18", features = ["v4", "serde"] }
-x25519-dalek = "2"
+x25519-dalek = "3"
 
 [dev-dependencies]
 async-trait = "0.1"
@@ -70,7 +68,3 @@ members = ["codegen"]
 # and disk space without it. CARGO_PROFILE_DEV_DEBUG=2 brings it back for one command.
 [profile.dev]
 debug = false
-
-# Pair setup does 3072-bit arithmetic, which is far too slow unoptimized.
-[profile.dev.package.num-bigint]
-opt-level = 3

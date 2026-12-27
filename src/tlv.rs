@@ -2,7 +2,7 @@ use std::{cell, collections::HashMap, io, str};
 
 use byteorder::{LittleEndian, WriteBytesExt};
 use log::error;
-use srp::types::SrpAuthError;
+use srp::AuthError as SrpAuthError;
 use thiserror::Error;
 
 use chacha20poly1305::aead;

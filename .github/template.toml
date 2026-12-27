@@ -6,4 +6,3 @@ version = "0.9.0"
 [exceptions]
 ".github/workflows/ci.yml" = "follows current stable Rust and has the job semver; see docs/decisions.md"
 "rust-toolchain.toml" = "the toolchain is not pinned: current stable Rust only, see docs/decisions.md"
-"deny.toml" = "ignores RUSTSEC-2026-0620, which affects nightly builds only, until #15"

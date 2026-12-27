@@ -3,8 +3,8 @@ use ed25519_dalek::{SecretKey, SigningKey as Ed25519Keypair};
 use crate::{BonjourFeatureFlag, BonjourStatusFlag, Pin, accessory::AccessoryCategory};
 use base64::prelude::{BASE64_STANDARD, Engine};
 use macaddr::MacAddr6 as MacAddress;
-use rand::{rand_core, random, rngs::OsRng};
-use rand_core::TryRngCore;
+use rand::{rand_core, random, rngs::SysRng};
+use rand_core::TryRng;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha512};
 use std::net::{IpAddr, Ipv4Addr};
@@ -161,7 +161,7 @@ fn generate_random_mac_address() -> MacAddress {
 /// Generates an Ed25519 keypair.
 fn generate_ed25519_keypair() -> Ed25519Keypair {
     let mut secret = SecretKey::default();
-    OsRng.try_fill_bytes(&mut secret).expect("");
+    SysRng.try_fill_bytes(&mut secret).expect("");
     Ed25519Keypair::from_bytes(&secret)
 
     // Ed25519Keypair::generate(&mut csprng)
