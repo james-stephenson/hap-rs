@@ -1,17 +1,16 @@
 use chacha20poly1305::{
     ChaCha20Poly1305,
-    aead::{AeadInPlace, KeyInit},
+    aead::{AeadInOut, KeyInit},
 };
 use futures::{
     channel::oneshot,
     future::{BoxFuture, FutureExt},
 };
-use generic_array::GenericArray;
 use log::{debug, info};
 use signature::{Signer, Verifier};
 use std::{io, str};
 use uuid::Uuid;
-use x25519_dalek::{EphemeralSecret, PublicKey};
+use x25519_dalek::{PublicKey, X25519_BASEPOINT_BYTES, x25519};
 
 use crate::{
     Error, pointer,
@@ -141,10 +140,11 @@ async fn handle_start(
         .map_err(|_| tlv::Error::Unknown)?;
     let a_pub = PublicKey::from(a_pub);
 
-    let csprng = chacha20poly1305::aead::OsRng {};
-    let b = EphemeralSecret::random_from_rng(csprng);
-    let b_pub = PublicKey::from(&b);
-    let shared_secret = b.diffie_hellman(&a_pub);
+    let mut b_bytes = [0u8; 32];
+    rand::TryRng::try_fill_bytes(&mut rand::rngs::SysRng, &mut b_bytes)
+        .map_err(|_| tlv::Error::Unknown)?;
+    let b_pub = PublicKey::from(x25519(b_bytes, X25519_BASEPOINT_BYTES));
+    let shared_secret = x25519(b_bytes, a_pub.to_bytes());
 
     let config = config.lock().await;
     let device_id = config.device_id.to_string();
@@ -165,28 +165,28 @@ async fn handle_start(
 
     let session_key = hkdf_extract_and_expand(
         b"Pair-Verify-Encrypt-Salt",
-        shared_secret.as_bytes(),
+        &shared_secret,
         b"Pair-Verify-Encrypt-Info",
     )?;
 
     handler.session = Some(Session {
         b_pub,
         a_pub,
-        shared_secret: *shared_secret.as_bytes(),
+        shared_secret,
         session_key,
     });
 
     let mut nonce = vec![0; 4];
     nonce.extend(b"PV-Msg02");
 
-    let aead = ChaCha20Poly1305::new(GenericArray::from_slice(&session_key).as_0_14());
+    let aead = ChaCha20Poly1305::new(session_key.as_slice().try_into().unwrap());
 
     let mut encrypted_data = Vec::new();
     encrypted_data.extend_from_slice(&encoded_sub_tlv);
-    let auth_tag = aead.encrypt_in_place_detached(
-        GenericArray::from_slice(&nonce).as_0_14(),
+    let auth_tag = aead.encrypt_inout_detached(
+        nonce.as_slice().try_into().unwrap(),
         &[],
-        &mut encrypted_data,
+        encrypted_data.as_mut_slice().into(),
     )?;
     encrypted_data.extend(&auth_tag);
 
@@ -216,16 +216,15 @@ async fn handle_finish(
             let mut nonce = vec![0; 4];
             nonce.extend(b"PV-Msg03");
 
-            let aead =
-                ChaCha20Poly1305::new(GenericArray::from_slice(&session.session_key).as_0_14());
+            let aead = ChaCha20Poly1305::new(session.session_key.as_slice().try_into().unwrap());
 
             let mut decrypted_data = Vec::new();
             decrypted_data.extend_from_slice(&encrypted_data);
-            aead.decrypt_in_place_detached(
-                GenericArray::from_slice(&nonce).as_0_14(),
+            aead.decrypt_inout_detached(
+                nonce.as_slice().try_into().unwrap(),
                 &[],
-                &mut decrypted_data,
-                GenericArray::from_slice(auth_tag).as_0_14(),
+                decrypted_data.as_mut_slice().into(),
+                auth_tag.into(),
             )?;
 
             let sub_tlv = tlv::decode(&decrypted_data)?;

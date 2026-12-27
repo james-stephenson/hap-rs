@@ -2,10 +2,8 @@ use byteorder::{ByteOrder, LittleEndian};
 use bytes::{Buf, BytesMut};
 use chacha20poly1305::{
     ChaCha20Poly1305,
-    aead::{AeadInPlace, KeyInit},
+    aead::{AeadInOut, KeyInit},
 };
-use generic_array::GenericArray;
-
 use futures::{
     Stream,
     channel::{
@@ -502,7 +500,7 @@ fn decrypt_chunk(
     count: &mut u64,
 ) -> Result<Vec<u8>> {
     let read_key = compute_read_key(shared_secret)?;
-    let aead = ChaCha20Poly1305::new(GenericArray::from_slice(&read_key).as_0_14());
+    let aead = ChaCha20Poly1305::new(read_key.as_slice().try_into().unwrap());
 
     let mut nonce = vec![0; 4];
     let mut suffix = vec![0; 8];
@@ -512,11 +510,11 @@ fn decrypt_chunk(
 
     let mut buffer = Vec::new();
     buffer.extend_from_slice(data);
-    aead.decrypt_in_place_detached(
-        GenericArray::from_slice(&nonce).as_0_14(),
+    aead.decrypt_inout_detached(
+        nonce.as_slice().try_into().unwrap(),
         aad,
-        &mut buffer,
-        GenericArray::from_slice(auth_tag).as_0_14(),
+        buffer.as_mut_slice().into(),
+        auth_tag.try_into().unwrap(),
     )?;
 
     Ok(buffer)
@@ -528,8 +526,7 @@ fn encrypt_chunk(
     count: &mut u64,
 ) -> Result<([u8; 2], Vec<u8>, [u8; 16])> {
     let write_key = compute_write_key(shared_secret)?;
-    let chachakey = GenericArray::from_slice(&write_key);
-    let aead = ChaCha20Poly1305::new(chachakey.as_0_14());
+    let aead = ChaCha20Poly1305::new(write_key.as_slice().try_into().unwrap());
 
     let mut nonce = vec![0; 4];
     let mut suffix = vec![0; 8];
@@ -542,10 +539,10 @@ fn encrypt_chunk(
 
     let mut buffer = Vec::new();
     buffer.extend_from_slice(data);
-    let auth_tag = aead.encrypt_in_place_detached(
-        GenericArray::from_slice(&nonce).as_0_14(),
+    let auth_tag = aead.encrypt_inout_detached(
+        nonce.as_slice().try_into().unwrap(),
         &aad,
-        &mut buffer,
+        buffer.as_mut_slice().into(),
     )?;
 
     Ok((aad, buffer, auth_tag.into()))
@@ -600,7 +597,7 @@ mod tests {
     /// Encrypts a message as a controller does. The keys of the two directions are swapped on the other side.
     fn controller_frames(message: &[u8]) -> Vec<u8> {
         let key = compute_read_key(&SECRET).unwrap();
-        let aead = ChaCha20Poly1305::new(GenericArray::from_slice(&key).as_0_14());
+        let aead = ChaCha20Poly1305::new(key.as_slice().try_into().unwrap());
         let mut frames = Vec::new();
         for (count, data) in message.chunks(FRAME_DATA_MAX_LEN).enumerate() {
             let mut nonce = [0; 12];
@@ -608,10 +605,10 @@ mod tests {
             let aad = (data.len() as u16).to_le_bytes();
             let mut buffer = data.to_vec();
             let auth_tag = aead
-                .encrypt_in_place_detached(
-                    GenericArray::from_slice(&nonce).as_0_14(),
+                .encrypt_inout_detached(
+                    nonce.as_slice().try_into().unwrap(),
                     &aad,
-                    &mut buffer,
+                    buffer.as_mut_slice().into(),
                 )
                 .unwrap();
             frames.extend_from_slice(&aad);
@@ -686,7 +683,7 @@ mod tests {
         tokio::time::sleep(std::time::Duration::from_millis(100)).await;
 
         let key = compute_write_key(&SECRET).unwrap();
-        let aead = ChaCha20Poly1305::new(GenericArray::from_slice(&key).as_0_14());
+        let aead = ChaCha20Poly1305::new(key.as_slice().try_into().unwrap());
         let mut received = Vec::new();
         let mut count = 0_u64;
         while received.len() < expected.len() {
@@ -715,11 +712,11 @@ mod tests {
             controller.read_exact(&mut auth_tag).await.unwrap();
             let mut nonce = [0; 12];
             LittleEndian::write_u64(&mut nonce[4..], count);
-            aead.decrypt_in_place_detached(
-                GenericArray::from_slice(&nonce).as_0_14(),
+            aead.decrypt_inout_detached(
+                nonce.as_slice().try_into().unwrap(),
                 &aad,
-                &mut data,
-                GenericArray::from_slice(&auth_tag).as_0_14(),
+                data.as_mut_slice().into(),
+                (&auth_tag).into(),
             )
             .unwrap();
             received.extend(data);

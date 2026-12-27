@@ -3,11 +3,7 @@
 version = 2
 yanked = "deny"
 # An exception names the advisory, why it does not apply, and the issue that removes it.
-ignore = [
-    # curve25519-dalek 4.x, AVX-512 backend: built only with a nightly compiler, and this project uses stable. Fixed in
-    # the newer crypto stack that #15 moves to.
-    "RUSTSEC-2026-0620",
-]
+ignore = []
 
 [licenses]
 version = 2

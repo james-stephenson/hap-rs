@@ -1,23 +1,19 @@
 use chacha20poly1305::{
     ChaCha20Poly1305,
-    aead::{AeadInPlace, KeyInit},
+    aead::{AeadInOut, KeyInit},
 };
 use futures::future::{BoxFuture, FutureExt};
-use generic_array::GenericArray;
 use log::{debug, info};
-use num::BigUint;
-use rand::{TryRngCore, rngs::OsRng};
+use rand::{TryRng, rngs::SysRng};
 use sha2::{Sha512, digest::Digest};
 use signature::Signer;
 use srp::{
-    client::SrpClient,
-    groups::G_3072,
-    server::SrpServer,
-    types::{SrpAuthError, SrpGroup},
+    AuthError as SrpAuthError, ClientG3072, Group, ServerG3072,
+    bigint::{BoxedUint, Resize, modular::BoxedMontyForm},
+    groups::G3072,
     utils::compute_u,
 };
 use std::{
-    ops::BitXor,
     str,
     sync::{Arc, Weak},
 };
@@ -239,19 +235,19 @@ async fn handle_start(
 
     let mut salt = [0; 16]; // s
     let mut b = [0; 64];
-    OsRng
+    SysRng
         .try_fill_bytes(&mut salt)
-        .expect("OsRng failed to fill bytes");
-    OsRng.try_fill_bytes(&mut b).expect("osrng err");
+        .expect("SysRng failed to fill bytes");
+    SysRng.try_fill_bytes(&mut b).expect("SysRng err");
 
     // TODO - respect pairing flags (specification p. 35 - 7.) for split pair setup
 
     let pin = config.lock().await.pin.to_string();
     // v = g^x, where x = H(s | H(I | ":" | P))
     let verifier =
-        SrpClient::<Sha512>::new(&G_3072).compute_verifier(b"Pair-Setup", pin.as_bytes(), &salt);
+        ClientG3072::<Sha512>::new().compute_verifier(b"Pair-Setup", pin.as_bytes(), &salt);
     // B = k*v + g^b
-    let b_pub = SrpServer::<Sha512>::new(&G_3072).compute_public_ephemeral(&b, &verifier);
+    let b_pub = ServerG3072::<Sha512>::new().compute_public_ephemeral(&b, &verifier);
 
     handler.session = Some(Session {
         salt,
@@ -280,8 +276,12 @@ async fn handle_verify(
     match handler.session {
         None => Err(tlv::Error::Unknown),
         Some(ref mut session) => {
-            let shared_secret =
-                compute_shared_secret::<Sha512>(&session.b, &session.verifier, a_pub, &G_3072)?;
+            let shared_secret = compute_shared_secret::<Sha512>(
+                &session.b,
+                &session.verifier,
+                a_pub,
+                &G3072::generator(),
+            )?;
 
             let b_proof = verify_client_proof::<Sha512>(
                 &session.b_pub,
@@ -289,7 +289,7 @@ async fn handle_verify(
                 a_proof,
                 &session.salt,
                 &shared_secret,
-                &G_3072,
+                &G3072::generator(),
             )?;
 
             session.shared_secret = Some(shared_secret);
@@ -331,16 +331,15 @@ async fn handle_exchange(
                 let mut nonce = vec![0; 4];
                 nonce.extend(b"PS-Msg05");
 
-                let aead =
-                    ChaCha20Poly1305::new(GenericArray::from_slice(&encryption_key).as_0_14());
+                let aead = ChaCha20Poly1305::new(encryption_key.as_slice().try_into().unwrap());
 
                 let mut decrypted_data = Vec::new();
                 decrypted_data.extend_from_slice(&encrypted_data);
-                aead.decrypt_in_place_detached(
-                    GenericArray::from_slice(&nonce).as_0_14(),
+                aead.decrypt_inout_detached(
+                    nonce.as_slice().try_into().unwrap(),
                     &[],
-                    &mut decrypted_data,
-                    GenericArray::from_slice(auth_tag).as_0_14(),
+                    decrypted_data.as_mut_slice().into(),
+                    auth_tag.into(),
                 )?;
 
                 let sub_tlv = tlv::decode(&decrypted_data)?;
@@ -433,10 +432,10 @@ async fn handle_exchange(
 
                 let mut encrypted_data = Vec::new();
                 encrypted_data.extend_from_slice(&encoded_sub_tlv);
-                let auth_tag = aead.encrypt_in_place_detached(
-                    GenericArray::from_slice(&nonce).as_0_14(),
+                let auth_tag = aead.encrypt_inout_detached(
+                    nonce.as_slice().try_into().unwrap(),
                     &[],
-                    &mut encrypted_data,
+                    encrypted_data.as_mut_slice().into(),
                 )?;
                 encrypted_data.extend(&auth_tag);
 
@@ -467,25 +466,29 @@ fn compute_shared_secret<D: Digest>(
     b: &[u8],
     verifier: &[u8],
     a_pub: &[u8],
-    group: &SrpGroup,
+    group: &BoxedMontyForm,
 ) -> Result<Vec<u8>, SrpAuthError> {
-    let a_pub = BigUint::from_bytes_be(a_pub);
+    let a_pub = BoxedUint::from_be_slice_vartime(a_pub);
+    let n = group.params().modulus().as_nz_ref();
     // Safeguard against a malicious A
-    if &a_pub % &group.n == BigUint::default() {
-        return Err(SrpAuthError::IllegalParameter("a_pub".to_owned()));
+    if (a_pub.clone().resize(n.bits_precision()) % n)
+        .is_zero()
+        .into()
+    {
+        return Err(SrpAuthError::IllegalParameter { name: "a_pub" });
     }
 
-    let server = SrpServer::<D>::new(group);
+    let server = ServerG3072::<D>::new();
     let b_pub = server.compute_public_ephemeral(b, verifier);
-    let u = compute_u::<D>(&a_pub.to_bytes_be(), &b_pub);
+    let u = compute_u::<D>(&a_pub.to_be_bytes_trimmed_vartime(), &b_pub);
     let premaster_secret = server.compute_premaster_secret(
         &a_pub,
-        &BigUint::from_bytes_be(verifier),
+        &BoxedUint::from_be_slice_vartime(verifier),
         &u,
-        &BigUint::from_bytes_be(b),
+        &BoxedUint::from_be_slice_vartime(b),
     );
 
-    Ok(D::digest(premaster_secret.to_bytes_be()).to_vec())
+    Ok(D::digest(premaster_secret.to_be_bytes_trimmed_vartime()).to_vec())
 }
 
 fn verify_client_proof<D: Digest>(
@@ -494,17 +497,19 @@ fn verify_client_proof<D: Digest>(
     a_proof: &[u8],
     salt: &[u8],
     key: &[u8],
-    group: &SrpGroup,
+    group: &BoxedMontyForm,
 ) -> Result<Vec<u8>, tlv::Error> {
+    let n_bytes = group.params().modulus().to_be_bytes();
+    let g_bytes = group.retrieve().to_be_bytes_trimmed_vartime();
     let mut dhn = D::new();
-    dhn.update(group.n.to_bytes_be());
-    let hn = BigUint::from_bytes_be(&dhn.finalize());
+    dhn.update(&n_bytes);
+    let hn = dhn.finalize();
 
     let mut dhg = D::new();
-    dhg.update(group.g.to_bytes_be());
-    let hg = BigUint::from_bytes_be(&dhg.finalize());
+    dhg.update(&g_bytes);
+    let hg = dhg.finalize();
 
-    let hng = hn.bitxor(hg);
+    let hng: Vec<u8> = hn.iter().zip(hg.iter()).map(|(a, b)| a ^ b).collect();
 
     let mut dhi = D::new();
     dhi.update(b"Pair-Setup");
@@ -512,7 +517,7 @@ fn verify_client_proof<D: Digest>(
 
     let mut d = D::new();
     // M = H(H(N) xor H(g), H(I), s, A, B, K)
-    d.update(hng.to_bytes_be());
+    d.update(&hng);
     d.update(&hi);
     d.update(salt);
     d.update(a_pub);
@@ -599,9 +604,15 @@ mod tests {
             66, 95, 11, 116, 251, 143, 93, 206, 89,
         ];
 
-        let b_proof =
-            verify_client_proof::<Sha512>(&b_pub, &a_pub, &a_proof, &salt, &shared_secret, &G_3072)
-                .unwrap();
+        let b_proof = verify_client_proof::<Sha512>(
+            &b_pub,
+            &a_pub,
+            &a_proof,
+            &salt,
+            &shared_secret,
+            &G3072::generator(),
+        )
+        .unwrap();
 
         assert_eq!(
             b_proof,
@@ -623,11 +634,11 @@ mod tests {
         let a: [u8; 64] = core::array::from_fn(|i| (i as u8).wrapping_mul(11).wrapping_add(5));
 
         let verifier =
-            SrpClient::<Sha512>::new(&G_3072).compute_verifier(b"Pair-Setup", b"111-22-333", &salt);
-        let a_pub = SrpClient::<Sha512>::new(&G_3072).compute_public_ephemeral(&a);
+            ClientG3072::<Sha512>::new().compute_verifier(b"Pair-Setup", b"111-22-333", &salt);
+        let a_pub = ClientG3072::<Sha512>::new().compute_public_ephemeral(&a);
 
         let shared_secret =
-            compute_shared_secret::<Sha512>(&b, &verifier, &a_pub, &G_3072).unwrap();
+            compute_shared_secret::<Sha512>(&b, &verifier, &a_pub, &G3072::generator()).unwrap();
 
         assert_eq!(
             shared_secret,
@@ -642,16 +653,19 @@ mod tests {
 
     #[test]
     fn test_compute_shared_secret_rejects_zero_a_pub() {
-        let verifier = SrpClient::<Sha512>::new(&G_3072).compute_verifier(
-            b"Pair-Setup",
-            b"111-22-333",
-            &[1; 16],
-        );
+        let verifier =
+            ClientG3072::<Sha512>::new().compute_verifier(b"Pair-Setup", b"111-22-333", &[1; 16]);
+        let group = G3072::generator();
 
-        assert!(compute_shared_secret::<Sha512>(&[3; 64], &verifier, &[0], &G_3072).is_err());
+        assert!(compute_shared_secret::<Sha512>(&[3; 64], &verifier, &[0], &group).is_err());
         assert!(
-            compute_shared_secret::<Sha512>(&[3; 64], &verifier, &G_3072.n.to_bytes_be(), &G_3072)
-                .is_err()
+            compute_shared_secret::<Sha512>(
+                &[3; 64],
+                &verifier,
+                &group.params().modulus().to_be_bytes(),
+                &group
+            )
+            .is_err()
         );
     }
 }
