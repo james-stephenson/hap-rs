@@ -62,7 +62,7 @@ def sections(body):
     return [(name, "\n".join(lines).strip()) for name, lines in found]
 
 
-def check(title, labels, body, milestone, required):
+def check(title, labels, body, milestone, required, check_sections=False):
     """Return the problems of one issue. `milestone` None means missing; False means do not check."""
     if "status" in labels:
         return [] if not set(labels) & set(TYPES) else ["the status issue must not have a type label"]
@@ -89,7 +89,11 @@ def check(title, labels, body, milestone, required):
     if types and types[0] in ("experiment", "decision") and not title.rstrip().endswith("?"):
         problems.append(f"the title of a {types[0]} is a question")
 
-    if len(types) != 1 or "needs-detail" in labels:
+    if len(types) != 1:
+        return problems
+    # When checking a draft/issue with needs-detail directly, skip section errors;
+    # check_link reports both needs-detail and all section problems in one pass.
+    if "needs-detail" in labels and not check_sections:
         return problems
     have = sections(body)
     names = [n for n, _ in have]
@@ -138,7 +142,7 @@ def check_link(issue, closes, required, is_recorded=False):
         return ["is a pull request, not an issue"]
     if "status" in labels:
         return ["is the status issue, which holds the order and is never closed"] if closes else []
-    problems = check(issue["title"], labels, issue["body"], issue["milestone"], required)
+    problems = check(issue["title"], labels, issue["body"], issue["milestone"], required, check_sections=True)
     if "needs-detail" in labels:
         problems.append("has the label needs-detail: fill in its sections, then remove the label")
     if closes and "blocked" in labels:

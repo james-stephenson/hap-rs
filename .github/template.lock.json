@@ -14,7 +14,7 @@
     },
     ".github/check_issues.py": {
       "from": "base-template",
-      "sha256": "75afc9d6980c9740e3e57d7373800d59241257a683dcb418e6d68dba6c0da04f"
+      "sha256": "d98dceefcc2c5ac037e76b73f669a8b60788c1c4e77be2fb8ac5aebefe360fa2"
     },
     ".github/check_pr_body.py": {
       "from": "base-template",
@@ -66,7 +66,7 @@
     },
     "docs/issues.md": {
       "from": "base-template",
-      "sha256": "77f1a21b0fc1e5fa75498b058073008f28fea85c9e360ed283ef42d4c5b4b3f2"
+      "sha256": "a16baeb95161ab25a39d844abc977ed69f4692516f20b052bfad4055a692cbbb"
     },
     "docs/openapi.md": {
       "from": "base-template",
@@ -108,6 +108,9 @@
   },
   "starter": {
     "clippy.toml": {
+      "from": "rust-template"
+    },
+    "deny.toml": {
       "from": "rust-template"
     },
     "docs/README.md": {
