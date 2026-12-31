@@ -12,15 +12,24 @@ cd "$(dirname "$0")/.."
 version=$1
 target=$2
 
+# The shims of rustup come first: a Rust from Homebrew would ignore rust-toolchain.toml and lack the targets.
+cargo_bin=${CARGO_HOME:-$HOME/.cargo}/bin
+[ ! -d "$cargo_bin" ] || export PATH="$cargo_bin:$PATH"
 rustup toolchain install # the one in rust-toolchain.toml, when there is one
-rustup target add "$target"
+rustup show active-toolchain
+rustc --version
+installed=$(rustup target list --installed)
+grep -qxF "$target" <<< "$installed" || rustup target add "$target"
 build=(cargo build)
 case $target in
   *-linux-* | *-apple-darwin)
     if ! command -v cargo-zigbuild > /dev/null; then
-      python3 -m venv "${RUNNER_TEMP:-/tmp}/zigbuild"
-      "${RUNNER_TEMP:-/tmp}/zigbuild/bin/pip" install --quiet cargo-zigbuild==0.25.1 # brings zig with it
-      export PATH="${RUNNER_TEMP:-/tmp}/zigbuild/bin:$PATH"
+      zigbuild=${RUNNER_TEMP:-/tmp}/zigbuild # the release workflow caches it
+      if [ ! -x "$zigbuild/bin/cargo-zigbuild" ] || ! "$zigbuild/bin/python3" -c 'import ziglang' 2> /dev/null; then
+        python3 -m venv --clear "$zigbuild"
+        "$zigbuild/bin/pip" install --quiet cargo-zigbuild==0.25.1 # brings zig with it
+      fi
+      export PATH="$zigbuild/bin:$PATH"
     fi
     build=(cargo zigbuild)
     if [[ $target == *-apple-darwin ]] && [ "$(uname -s)" != Darwin ]; then
@@ -52,5 +61,10 @@ for package in json.load(sys.stdin)["packages"]:
 for file in README.md LICENSE*; do [ ! -f "$file" ] || cp "$file" "dist/$name/"; done
 [ ! -x scripts/release-pack.sh ] || scripts/release-pack.sh "dist/$name" "$target"
 # Leaves out the metadata that macOS would add, which makes tar on Linux print warnings.
-COPYFILE_DISABLE=1 tar --no-xattrs -C dist -czf "dist/$name.tar.gz" "$name"
+# Every file gets the time of the commit, and gzip writes none, so that the same build gives the same bytes.
+python3 -c 'import os, sys
+for folder, _, files in os.walk(sys.argv[1]):
+    for path in [folder] + [os.path.join(folder, file) for file in files]:
+        os.utime(path, (int(sys.argv[2]),) * 2)' "dist/$name" "$(git log -1 --format=%ct)"
+COPYFILE_DISABLE=1 tar --no-xattrs -C dist -cf - "$name" | gzip -n > "dist/$name.tar.gz"
 rm -rf "dist/$name"

@@ -3,7 +3,7 @@
 
   oci.py setup                              make the small virtual machine that has both, once (Lima, about 2 GB)
   oci.py status                             whether it is there
-  oci.py build FOLDER FILE NAME [--platform LIST] [--containerfile F] [--about KEY=VALUE ...]
+  oci.py build FOLDER FILE NAME [--platform LIST] [--containerfile F] [--about KEY=VALUE ...] [--cache-dir DIR]
                                             build an OCI image of FOLDER into FILE, and print its digest
   oci.py load FILE                          make it known to containerd, to start it
   oci.py run ARGS ...                       the same as `docker run ARGS`, done by nerdctl
@@ -21,6 +21,7 @@ import base64
 import hashlib
 import json
 import platform
+import re
 import shlex
 import shutil
 import subprocess
@@ -116,7 +117,24 @@ SOCKET = 'for s in "$XDG_RUNTIME_DIR"/buildkit-default "$XDG_RUNTIME_DIR"/buildk
          '[ -S "$s/buildkitd.sock" ] && export BUILDKIT_HOST="unix://$s/buildkitd.sock" && break; done; exec '
 
 
-def build(folder, file, name, platforms, containerfile, about):
+def cache_options(cache_dir, help_text, found):
+    """The options of buildctl that keep the build cache in a folder. None when this BuildKit has no such options.
+    `found` says whether the folder already holds a cache: there is nothing to import from an empty one."""
+    if not cache_dir or "--export-cache" not in help_text or "--import-cache" not in help_text:
+        return []
+    options = ["--export-cache", f"type=local,dest={cache_dir},mode=max"]
+    return ["--import-cache", f"type=local,src={cache_dir}", *options] if found else options
+
+
+def cached(progress):
+    """How many steps of a Containerfile came from the cache, and how many there were, in the plain progress of BuildKit."""
+    steps = set(re.findall(r"^(#\d+) \[[^\]]*\d+/\d+\]", progress, re.M))
+    return len(steps & set(re.findall(r"^(#\d+) CACHED$", progress, re.M))), len(steps)
+
+
+def build(folder, file, name, platforms, containerfile, about, cache_dir=None):
+    if cache_dir and not cache_dir.startswith("/"):
+        raise CannotRun("--cache-dir has to be a full path, where BuildKit runs")
     start()
     work = f"/tmp/oci-{uuid.uuid4().hex[:8]}"
     labels, output = outputs(name, about)
@@ -128,8 +146,20 @@ def build(folder, file, name, platforms, containerfile, about):
         must("sh", "-c", f"cat > {work}/file/Containerfile", input=Path(containerfile).read_bytes())
         command = ["buildctl", "build", "--frontend", "dockerfile.v0", "--local", f"context={work}/context", "--local", f"dockerfile={work}/file",
                    "--opt", "filename=Containerfile", "--opt", f"platform={platforms}", "--opt", "image-resolve-mode=pull", *labels, "--output", output]
+        if cache_dir:
+            help_text = inside("buildctl", "build", "--help", capture_output=True, text=True).stdout
+            found = inside("test", "-f", f"{cache_dir}/index.json").returncode == 0
+            options = cache_options(cache_dir, help_text, found)
+            if not options:
+                print("this BuildKit cannot keep a cache in a folder: building without", file=sys.stderr)
+            command += ["--progress", "plain", *options]
         with Path(file).open("wb") as to:
-            must("sh", "-c", SOCKET + shlex.join(command), stdout=to)
+            got = inside("sh", "-c", SOCKET + shlex.join(command), stdout=to, stderr=subprocess.PIPE)
+        progress = got.stderr.decode(errors="replace")
+        if got.returncode:
+            raise CannotRun(f"buildctl: {progress.strip()[-1500:]}")
+        if cache_dir:
+            print("cache: {} of {} build steps were cached".format(*cached(progress)), file=sys.stderr)
     finally:
         inside("rm", "-rf", work, capture_output=True)
     return digest(file)
@@ -186,6 +216,16 @@ def self_test():
         ("the notes are on the list and on the images", output.count("image.title=x"), 2),
         ("a comma and quotes do not break the options", "\"annotation.org.opencontainers.image.description=a, 'b'\"" in output, True),
     ]
+    both = "--import-cache --export-cache"
+    progress = "#1 [internal] load\n#1 CACHED\n#2 [linux/arm64 1/2] FROM x\n#2 CACHED\n#3 [2/2] COPY a b\n#3 DONE 0.1s\n"
+    cases += [
+        ("no cache options without a folder", cache_options(None, both, True), []),
+        ("an empty folder is only written", cache_options("/c", both, False), ["--export-cache", "type=local,dest=/c,mode=max"]),
+        ("a cache is read and written", cache_options("/c", both, True),
+         ["--import-cache", "type=local,src=/c", "--export-cache", "type=local,dest=/c,mode=max"]),
+        ("a BuildKit without caches builds plainly", cache_options("/c", "--no-cache", True), []),
+        ("cached steps are counted, and not the internal ones", cached(progress), (1, 2)),
+    ]
     failed = [(n, got) for n, got, want in cases if got != want]
     for name, got in failed:
         print(f"FAIL {name}: {got}")
@@ -218,6 +258,7 @@ def main():
     b.add_argument("--platform", default="linux/amd64,linux/arm64")
     b.add_argument("--containerfile", default="Containerfile")
     b.add_argument("--about", action="append", default=[], metavar="KEY=VALUE")
+    b.add_argument("--cache-dir", help="keep the build cache in this folder, where BuildKit runs: in the VM on a Mac")
     sub.add_parser("load").add_argument("file")
     s = sub.add_parser("push")
     s.add_argument("file")
@@ -233,7 +274,7 @@ def main():
     elif a.command == "stop":
         stop()
     elif a.command == "build":
-        print(build(a.folder, a.file, a.name, a.platform, a.containerfile, a.about))
+        print(build(a.folder, a.file, a.name, a.platform, a.containerfile, a.about, a.cache_dir))
     elif a.command == "load":
         load(a.file)
     elif a.command == "push":

@@ -109,6 +109,19 @@ jobs:
         if: hashFiles('repo/uv.lock') != ''
         with:
           version: "0.14.0"
+      # Restored before the version is written, so that the key is that of the planned commit. A changed lockfile still
+      # starts from the last build of this target; a changed toolchain does not. A miss only builds from scratch.
+      - uses: actions/cache@v6
+        if: hashFiles('repo/Cargo.lock', 'repo/uv.lock', 'repo/rust-toolchain.toml') != ''
+        with:
+          path: |
+            repo/target
+            ~/.cargo/registry
+            ~/.cargo/git
+            ${{ runner.temp }}/zigbuild
+            ${{ runner.temp }}/build-cache
+          key: release-${{ matrix.target }}-${{ hashFiles('repo/rust-toolchain.toml') }}-${{ hashFiles('repo/Cargo.lock', 'repo/uv.lock') }}
+          restore-keys: release-${{ matrix.target }}-${{ hashFiles('repo/rust-toolchain.toml') }}-
       - name: Write the version and the changelog
         env:
           VERSION: ${{ needs.plan.outputs.version }}
