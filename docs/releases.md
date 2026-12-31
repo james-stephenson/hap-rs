@@ -25,7 +25,7 @@ python3 .github/run_on.py github --pull-requests   # and the checks of pull requ
 
 - **The owner decides about it,** because GitHub counts minutes in a private repository. A public one has them for free.
 - `local` turns Actions off, so nothing can use minutes by accident. The setting is on GitHub and counts for everyone at once.
-- With `github`, a private repository uses minutes only when someone starts a release. Pull requests are still checked with `check_pull_request.py`, unless `--pull-requests` was given.
+- With `github`, a private repository uses minutes only when someone starts a release. Pull requests are still checked locally with `github action=check` (`fields: {op: "pull_request", pr: NUMBER, merge: true}`, `confirm=true`) or `homebase-cli check pull-request NUMBER --merge` (CI and fallback: `python3 .github/check_pull_request.py NUMBER --merge`), unless `--pull-requests` was given.
 - On your own machine, everything is built in a temporary clone of `main`. It needs what the project needs to build. For programs for Linux that is `zig` and `cargo-zigbuild`.
 - `scripts/release-check.sh`, when there is one, replaces the checks that run before a release on your own machine: format, Clippy and tests in Rust, `make check` and `make test` in Python.
 
@@ -85,6 +85,8 @@ This is enforced:
 - **Anything else** is built by `scripts/release-files.sh VERSION`, also in `dist/`.
 - A repository with neither has the source only.
 
+On GitHub, each of these jobs keeps a cache for its target: `target/`, the Cargo downloads, `$RUNNER_TEMP/zigbuild` and `$RUNNER_TEMP/build-cache`. A script reuses what is there and must also work when it is empty. On your own machine nothing is cached.
+
 When one of them fails, nothing is merged, tagged or published. A file is never added to a published release, or replaced.
 
 ## Container image
@@ -109,6 +111,8 @@ python3 .github/oci.py setup                        # the virtual machine, about
 gh auth switch -h github.com -u OWNER               # refresh changes the active account, so make it the right one
 gh auth refresh -h github.com -s write:packages     # the right to publish an image, approved in the browser
 ```
+
+BuildKit reuses unchanged layers from its own store. `oci.py build ... --cache-dir DIR` also keeps the cache in a folder, so that it outlives that store. The folder is where BuildKit runs, which on a Mac is the virtual machine.
 
 With several accounts, switch back to the one that was active before.
 

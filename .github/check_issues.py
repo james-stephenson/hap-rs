@@ -25,7 +25,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 TYPES = ("bug", "feature", "task", "experiment", "decision")
 SEVERITIES = ("P1", "P2", "P3")
-FIELDS = "number,title,labels,milestone,body,url"
+FIELDS = "number,title,labels,milestone,body,url,state,stateReason"
 CLOSES = re.compile(r"\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?):?\s+#(\d+)", re.I)
 REFS = re.compile(r"\brefs?:?\s+#(\d+)", re.I)
 BOX = re.compile(r"^\s*[-*] \[([ xX])\] (.*)$")
@@ -117,6 +117,18 @@ def check(title, labels, body, milestone, required, check_sections=False):
         problems.append("a placeholder was left in the body")
     if re.search(r"/Users/\w|/home/\w", body or ""):
         problems.append("the body has a path from someone's machine")
+    return problems
+
+
+def check_closed(issue, required):
+    """Return problems for a closed issue; only COMPLETED issues are checked."""
+    if issue.get("stateReason") != "COMPLETED":
+        return []
+    labels = [x["name"] for x in issue["labels"]]
+    problems = []
+    if "needs-detail" in labels:
+        problems.append("has the label needs-detail")
+    problems += check(issue["title"], labels, issue["body"], issue["milestone"], required, check_sections=True)
     return problems
 
 
@@ -575,7 +587,19 @@ def self_test(required):
     if plan_warning(7, []) is not None or "\n" in warning or not warning.endswith("%0A- #1 is closed, 100%25 done%0A- #2 is open"):
         failed += 1
         print(f"FAIL the warning about the plan: {warning}")
-    total = len(cases) + len(texts) + len(gates) + len(boards) + len(adds) + 12
+    sample_title = "Add the thing"
+    closed_cases = [
+        ("closed completed stub", {"title": sample_title, "labels": [{"name": "task"}, {"name": "needs-detail"}], "body": "One line", "milestone": 1, "stateReason": "COMPLETED"}, ["needs-detail", "missing section"]),
+        ("closed completed valid", {"title": sample_title, "labels": [{"name": "task"}], "body": body("task"), "milestone": 1, "stateReason": "COMPLETED"}, []),
+        ("closed not planned stub", {"title": sample_title, "labels": [{"name": "task"}, {"name": "needs-detail"}], "body": "One line", "milestone": 1, "stateReason": "NOT_PLANNED"}, []),
+        ("closed duplicate stub", {"title": sample_title, "labels": [{"name": "task"}, {"name": "needs-detail"}], "body": "One line", "milestone": 1, "stateReason": "DUPLICATE"}, []),
+    ]
+    for name, item, expect in closed_cases:
+        got = check_closed(item, required)
+        if not (got == [] if not expect else all(any(e in g for g in got) for e in expect)):
+            failed += 1
+            print(f"FAIL {name}: {got}")
+    total = len(cases) + len(texts) + len(gates) + len(boards) + len(adds) + 12 + len(closed_cases)
     print(f"{total - failed} of {total} passed")
     return failed == 0
 
@@ -635,18 +659,27 @@ def main():
         issues = gh_json("issue", "list", "--state", "open", "--limit", "1000", "--json", FIELDS)
     bad = waiting = 0
     if not a.numbers:
-        for i in gh_json("issue", "list", "--state", "closed", "--label", "decision", "--limit", "1000",
-                         "--json", "number,title,stateReason"):
-            if i["stateReason"] == "COMPLETED" and not recorded(i["number"], ROOT):
-                bad += 1
-                print(f"#{i['number']} {i['title']}\n  - was closed, but docs/decisions.md does not name it: "
-                      "open it again (docs/issues.md, section 9)")
+        closed = gh_json("issue", "list", "--state", "closed", "--limit", "1000", "--json", FIELDS)
+        for i in sorted(closed, key=lambda x: x["number"]):
+            if i.get("stateReason") != "COMPLETED":
+                continue
+            labels = [x["name"] for x in i["labels"]]
+            problems = check_closed(i, required)
+            if "decision" in labels and not recorded(i["number"], ROOT):
+                problems.append("was closed, but docs/decisions.md does not name it: open it again (docs/issues.md, section 9)")
+            bad += bool(problems)
+            if problems:
+                print(f"#{i['number']} {i['title']}")
+                print("".join(f"  - {x}\n" for x in problems), end="")
     for i in sorted(issues, key=lambda x: x["number"]):
         labels = [x["name"] for x in i["labels"]]
-        problems = check(i["title"], labels, i["body"], i["milestone"], required)
-        if "status" in labels:
-            problems += check_status(i["title"], i["body"], all_issues())
-        waiting += "needs-detail" in labels
+        if i.get("state") == "CLOSED":
+            problems = check_closed(i, required)
+        else:
+            problems = check(i["title"], labels, i["body"], i["milestone"], required)
+            if "status" in labels:
+                problems += check_status(i["title"], i["body"], all_issues())
+            waiting += "needs-detail" in labels
         bad += bool(problems)
         if problems:
             print(f"#{i['number']} {i['title']}")

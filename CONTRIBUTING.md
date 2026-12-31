@@ -27,7 +27,7 @@ The check covers every commit that a pull request adds, so merging upstream comm
 <!-- begin base-template: change it there -->
 ## Issues
 
-The work is tracked in GitHub issues, written as [`docs/issues.md`](docs/issues.md) says. The pinned status issue holds the order, and the [status](docs/issues.md#issue-status) of each issue says whether someone works on it: whoever starts sets `In progress`. Check a draft before filing it and an issue before starting it: `python3 .github/check_issues.py --help`.
+The work is tracked in GitHub issues, written as [`docs/issues.md`](docs/issues.md) says. The pinned status issue holds the order, and the [status](docs/issues.md#issue-status) of each issue says whether someone works on it: whoever starts sets `In progress`. Check a draft before filing it and an issue before starting it with `github action=check` (`fields: {op: "issues", ...}`) or `homebase-cli check issues` (CI and fallback: `python3 .github/check_issues.py --help`).
 
 ## Commits, branches and pull requests
 
@@ -36,7 +36,7 @@ The work is tracked in GitHub issues, written as [`docs/issues.md`](docs/issues.
 - Work happens on a branch named `type/kebab-case`, never on `main`. Pull requests are squash merged.
 - A pull request fills in Summary, Why, Changes, Testing, and Risk and rollback. It says `Closes #N`, or `Refs #N` when the issue stays open.
 - Run `git config core.hooksPath .githooks` once per clone, so that this is checked before a push. `.github/setup_repo.py --apply` does it too.
-- **It is merged when its checks pass.** Where GitHub does not start them, which `python3 .github/run_on.py` tells, `python3 .github/check_pull_request.py NUMBER --merge` runs the same checks and merges what it checked. A change to code is tested first, and `--tested "..."` says with what. A change to documentation or checks alone needs no tests.
+- **It is merged when its checks pass.** Where GitHub does not start them, which `python3 .github/run_on.py` tells, merge with `github action=check` (`fields: {op: "pull_request", pr: NUMBER, merge: true}`, `confirm=true`) or `homebase-cli check pull-request NUMBER --merge` (CI and fallback: `python3 .github/check_pull_request.py NUMBER --merge`), which runs the same checks and merges what it checked. A change to code is tested first, and `--tested "..."` (or `fields.tested`) says with what. A change to documentation or checks alone needs no tests.
 
 ## Releases
 
@@ -60,6 +60,10 @@ cargo test --workspace --locked
 
 A pull request that changes only documentation, `.github/`, `.githooks/` or `commitlint.config.mjs` needs none of these, and CI skips them.
 
+`cargo deny check` runs in CI when `Cargo.toml`, `Cargo.lock` or `deny.toml` changed, so run it then before a merge too. Install the version that CI uses with `cargo install --locked cargo-deny@0.22.3`. `cargo audit` (`cargo install --locked cargo-audit`) is optional, for a look at advisories between changes.
+
+`~/.cargo/bin` has to come before Homebrew in `PATH`. Otherwise a Homebrew `cargo` or `rustc` is used, which ignores `rust-toolchain.toml`.
+
 ## Rust code
 
 - **`cargo fmt` decides the format,** without settings of our own. It follows the [Rust style guide](https://doc.rust-lang.org/stable/style-guide/): 4 spaces, lines of 100 characters, block indent and trailing commas. What the tool leaves open is written as the guide says.
@@ -69,6 +73,16 @@ A pull request that changes only documentation, `.github/`, `.githooks/` or `com
 - **`Cargo.toml` follows the guide too:** `[package]` first with `name` and `version` at its top and `description` at its end; the other sections sorted by name; an empty line between sections and none inside.
 - A library explains its public items, and its errors are types. `unwrap` is for tests, and a panic is for a fault in the program and not for bad input.
 - `unsafe` is forbidden. A repository that cannot do without it allows it in one module, with the reason beside it.
+
+- **Modules:** related modules share a folder once there are more than a few of them; the top of `src/` is for entry points and shared core. Split a file that mixes responsibilities, or grows beyond 500 to 800 lines.
+- **Functions** do one thing and stay under 100 lines. A pattern that repeats, such as reading a JSON field, shortening output or running a command and checking it, becomes a shared helper.
+- **Constants:** a shared timeout, retry count, size limit or repeated flag has a name, in one module, or is a setting when a user may change it.
+- **Regular expressions and locks:** a fixed `Regex` is a `LazyLock<Regex>`, not compiled in the function that uses it. A failed `Option` or `Mutex::lock()` is handled with an error that says what failed, or with a helper that survives a poisoned lock.
+- The limits are in `clippy.toml`, and the lints in `Cargo.toml`. Both are copied once: a repository that exists already takes them over itself, and may mark what it has not fixed yet with `#[expect(clippy::...)]`.
+
+## Cleanup
+
+While you read or change Rust code, look for what the rules above describe: mixed or flat modules, long files and functions, unnamed limits, `unwrap`, `expect`, `panic!` and repeated `Regex::new` outside tests, and duplicated code. Such a finding is a candidate, not part of your change: report the file, the line and what you would do, and file it as an issue when the owner approves or asked you to. A real fault is filed as `AGENTS.md` says.
 
 ## Dependencies
 

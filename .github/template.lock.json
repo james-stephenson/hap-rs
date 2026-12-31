@@ -14,7 +14,7 @@
     },
     ".github/check_issues.py": {
       "from": "base-template",
-      "sha256": "d98dceefcc2c5ac037e76b73f669a8b60788c1c4e77be2fb8ac5aebefe360fa2"
+      "sha256": "b0e3314ea3e441ed6c0a068d95aa7fac29816cd218e4cf6523fae232e10d4d83"
     },
     ".github/check_pr_body.py": {
       "from": "base-template",
@@ -30,7 +30,7 @@
     },
     ".github/oci.py": {
       "from": "base-template",
-      "sha256": "b1dc3315b8cf6f903f81d3a477d8dd8849460526244611d2f5ffdfb47dda7a75"
+      "sha256": "2f27cf9d21a8717d7a02759344ea86af79eb3cd6bc26b3bb0548c38f3db52038"
     },
     ".github/pull_request_template.md": {
       "from": "base-template",
@@ -38,7 +38,7 @@
     },
     ".github/release.py": {
       "from": "base-template",
-      "sha256": "c42be5f42fd054fe6265466911baaf1186ee0cd6c809068000f86cc9b4c96c42"
+      "sha256": "7c11e3037aa76fd22fca9c1c8a67ae80d859e15bacf735ed3ab11421469ee4d3"
     },
     ".github/run_on.py": {
       "from": "base-template",
@@ -50,7 +50,11 @@
     },
     ".github/template.py": {
       "from": "base-template",
-      "sha256": "d9ff7a0206527d04647756bff3b984874b03f09897fb02cab60fd56aa7815ebc"
+      "sha256": "40b5bf03f43cdd948acff96c89fb59ef074f715622ea94564b9b04fb87e58b43"
+    },
+    ".github/test_oci.py": {
+      "from": "base-template",
+      "sha256": "2868f85bf8427e5db49338ed4cbfa0d66babd3c2500247ccabcb049ed4775b78"
     },
     ".github/workflows/conventional.yml": {
       "from": "base-template",
@@ -58,7 +62,7 @@
     },
     ".github/workflows/release.yml": {
       "from": "base-template",
-      "sha256": "00520c597b5235ea7be4927d82b03f0d2c5f07676265fce095c6473897871f07"
+      "sha256": "f22fdcec9b8068e41954325fa7ac479311e3bf3fbb35070a5c680d91e9c2e657"
     },
     "commitlint.config.mjs": {
       "from": "base-template",
@@ -66,7 +70,7 @@
     },
     "docs/issues.md": {
       "from": "base-template",
-      "sha256": "a16baeb95161ab25a39d844abc977ed69f4692516f20b052bfad4055a692cbbb"
+      "sha256": "32c9f75cc4ae833a121182b2ee7241f56ba8a29168d56f30478a2161d6eafa16"
     },
     "docs/openapi.md": {
       "from": "base-template",
@@ -74,7 +78,7 @@
     },
     "docs/releases.md": {
       "from": "base-template",
-      "sha256": "fab2e9c68025a8b0dcc5b46c074c298a68f30db4726367cbe9b70516cdcf9b93"
+      "sha256": "85c4b0f5c000c799fa6d09e850a6392f4c753abc0bbe97619d2ad5c304302f7e"
     },
     "docs/templates.md": {
       "from": "base-template",
@@ -90,7 +94,7 @@
     },
     "scripts/release-target.sh": {
       "from": "rust-template",
-      "sha256": "1f1ebc36810ef6f84118f185c800ca4e91c07383bbdd13b130defc825ec94aa8"
+      "sha256": "d4dacaaca05ae4f018e480843573325a93fec4ce3eef509352e5084b3189181f"
     }
   },
   "sections": {
@@ -99,11 +103,11 @@
       "rust-template": "dad1d497f6486bb70715c471378d81ec2981fdcbddc7f763afe51e001850ba25"
     },
     "AGENTS.md": {
-      "base-template": "fd116c4661b0aaebcb09586d4979ce8b7b1d3bf6e7a828d5d78f07c24f3abbe5"
+      "base-template": "9c3f948197a736003260311e047b7d2ae61790361169b8dcc6e1a202603ff994"
     },
     "CONTRIBUTING.md": {
-      "base-template": "bd5ba5caf1f1b31cdbb42d9a5dfc8b6471aa1c434f8e57f5ec897bc21d749f2d",
-      "rust-template": "553d8b630d476c6c59a067ad26863fa9f07f519251444cc0cd26da257dcdb298"
+      "base-template": "ff9cba5db0e6851bfec4c4607672d91c5d606c580fd99195ea28b04f28b25ec2",
+      "rust-template": "685c6de8e16813f42082460e3a9ab4118046557623f8b6e37b4dd275d5ce6e3e"
     }
   },
   "starter": {

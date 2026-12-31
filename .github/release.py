@@ -138,7 +138,7 @@ def next_version(version, changes):
 
 def section(text, name):
     """The text under `## name`, or None. The heading may have a date after the name."""
-    found = re.search(rf"^## \[?{re.escape(name)}\]?(?:[ \t(—-][^\n]*)?$\n(.*?)(?=^## |\Z)", text, re.M | re.S)
+    found = re.search(rf"^## \[?{re.escape(name)}\]?(?:[ \t(—][^\n]*)?$\n(.*?)(?=^## |\Z)", text, re.M | re.S)
     return found.group(1).strip() if found else None
 
 
@@ -364,6 +364,11 @@ def self_test():
         ("a large file", size(2_460_000), "2.5 MB"),
         ("the last section", section(log, "0.1.0"), "- c"),
         ("a version that only starts the same", section(log, "0.2"), None),
+        ("a pre-release heading does not match the release", section("## 0.1.0-pre.17 (2026-12-24)\n\n- old\n", "0.1.0"), None),
+        ("a release candidate heading does not match the release", section("## 0.1.0-rc.1\n\n- rc\n", "0.1.0"), None),
+        ("a bracketed pre-release heading does not match", section("## [0.1.0]-rc.1 (2026-12-24)\n\n- rc\n", "0.1.0"), None),
+        ("a heading with a space and a dash matches", section("## 0.1.0 - 2026-12-24\n\n- dash\n", "0.1.0"), "- dash"),
+        ("a bracketed heading with a date matches", section("## [0.1.0] (2026-12-24)\n\n- br\n", "0.1.0"), "- br"),
         ("groups", grouped([("a", "feat", "api", "add x (#7)", False), ("b", "ci", None, "y", False), ("c", "fix", None, "z", True)], ""),
          "### Breaking changes\n\n- Z\n\n### Features\n\n- **api:** Add x (#7)\n\n### Other changes\n\n- Y"),
         ("a link to the pull request", grouped([("a", "fix", None, "x (#7)", False)], "https://h/o/r"), "### Fixes\n\n- X ([#7](https://h/o/r/pull/7))"),

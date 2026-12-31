@@ -308,6 +308,20 @@ def update(repo, parent, dry):
         return True
 
 
+def reset_changelog(root, template):
+    """Clear inherited template version sections from CHANGELOG.md when initializing a new repository."""
+    child_log, tpl_log = root / "CHANGELOG.md", template / "CHANGELOG.md"
+    if not child_log.is_file() or not tpl_log.is_file():
+        return False
+    child_text, tpl_text = child_log.read_text(encoding="utf-8"), tpl_log.read_text(encoding="utf-8")
+    child_headings = re.findall(r"^## .+$", child_text, re.M)
+    tpl_headings = set(re.findall(r"^## .+$", tpl_text, re.M))
+    if child_headings and set(child_headings) <= tpl_headings:
+        child_log.write_text("# Changelog\n", encoding="utf-8")
+        return True
+    return False
+
+
 def start():
     """Run in a new repository. It was copied with the settings of the template, which describe a template and not a child."""
     found = re.search(r"[:/]([^/:]+/[^/]+?)(?:\.git)?$", git(ROOT, "remote", "get-url", "origin"))
@@ -326,6 +340,8 @@ def start():
         template = clone(parent, Path(folder) / "template", release["tag_name"])
         for what, path in sync(ROOT, template, parent, release["tag_name"].removeprefix("v")):
             print(f"  {what}  {path}")
+        if reset_changelog(ROOT, template):
+            print("  reset  CHANGELOG.md")
     print(f"{repo} follows {parent} {release['tag_name']}. Commit this on a branch.")
 
 
@@ -396,6 +412,11 @@ def self_test():
         expect("an exception needs a reason", len(check(leaf)), 1)
         put(base, CONFIG, '[provides]\nname = "base"\nowned = ["gone.txt"]\nsections = []\nstarter = []\n')
         expect("an offered file that is missing", len(check(base)), 1)
+        put(base, "CHANGELOG.md", "# Changelog\n\n## 0.5.0 (2026-12-25)\n\n- base change\n")
+        put(leaf, "CHANGELOG.md", "# Changelog\n\n## 0.5.0 (2026-12-25)\n\n- base change\n")
+        expect("inherited template changelog is cleared", (reset_changelog(leaf, base), (leaf / "CHANGELOG.md").read_text()), (True, "# Changelog\n"))
+        put(leaf, "CHANGELOG.md", "# Changelog\n\n## 0.1.0 (2026-12-30)\n\n- own change\n")
+        expect("downstream changelog is kept", (reset_changelog(leaf, base), "## 0.1.0" in (leaf / "CHANGELOG.md").read_text()), (False, True))
     expect("the address with SSH", push_url("git@github-personal:o/base.git", "o/mid"), "git@github-personal:o/mid.git")
     expect("the address with HTTPS", push_url("https://github.com/o/base", "p/mid"), "https://github.com/p/mid.git")
     expect("a new minor version of a template", title_type(True, "1.0.0", "1.1.0", ""), ("feat", ""))
