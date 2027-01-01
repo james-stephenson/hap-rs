@@ -222,12 +222,14 @@ The pinned issue with the label `status` is the roadmap, written for a person wh
 | Phase 6: housekeeping | The repository describes this fork | Later |
 
 ## Now: defects
-### Security and crashes
+### Wave 1 — Security and crashes
 - [x] #8 (P1)
 - [ ] #27 (P1), in progress
+  - Fix in `src/runtime/server.rs`; verify live after install.
 
-### Connections
+### Wave 2 — Connections and release checkpoint
 - [ ] #22 (P2)
+- [ ] **Release & reinstall `v1.2.0`**: run `make_release.py`, install live, verify #27 and #22 via live checks (restart clients only if required).
 
 ## Next: proof on real devices
 - [ ] #13
@@ -237,17 +239,30 @@ The pinned issue with the label `status` is the roadmap, written for a person wh
 <details><summary>Phase 6: housekeeping</summary>
 
 - [ ] #18
+- [ ] **Release checkpoint**: cut minor release once Phase 6 closes.
+
+</details>
+
+## Done
+<details><summary>Phase 1: foundation (`v1.0.0`)</summary>
+
+- [x] #4
+- [x] #5
 
 </details>
 ```
 
 - **Order.** Top to bottom is the order of work. The first box without a tick is what happens next.
 - **Boxes.** Every item is a checkbox with **only the number**. GitHub shows the title and the state of an issue in a list by itself, so writing the title makes everybody read it twice. Two things may follow, because GitHub does not show them: the severity of a bug, `(P1)`, and `, in progress`.
-- **Notes.** A note goes on an indented line below the item, and only when it says something that the title does not: what it waits for, why it comes first, what is left. Without such a thing there is no note.
+- **Notes.** A note goes on an indented line below the item, and only when it says something that the title does not: what it waits for, why it comes first, current file/module anchors (especially after a refactor), budget/baseline constraints, cross-repo dependencies, or what is left. Without such a thing there is no note.
+- **Waves.** When a phase spans distinct dependency stages or risk boundaries (for example, test stabilization before behavior changes, or library extraction before downstream wiring), group items into ordered `### Wave N — <outcome>` headings (or bold wave lead-ins) so the sequence and rollback points stay obvious.
+- **Release and reinstall checkpoints.** Put an explicit checkpoint at the end of every wave or phase that should ship live (naming the version when known, the release/install command, the live verification checks to run, and any client-restart rule — e.g. restart MCP clients only when `tools_stale` is reported). Keep refactors and renames in separate releases so failures have one likely cause.
 - **In progress.** The item being worked on ends with `, in progress`; when nothing is, "Working on" says what the work waits for.
-- **Groups.** Items are grouped under `###` headings by the outcome they lead to.
-- **Later.** Each later phase is a folded list with the name of the milestone, in the order it will be worked, and `Backlog` comes last. Every open issue is in Now, Next or Later, so nothing is forgotten.
-- **Plan.** One row for each milestone with open issues, except `Backlog`, under the name of the milestone. One row is **Now**.
+- **Groups.** Items are grouped under `###` headings by wave or by the outcome they lead to.
+- **Markers.** Flag blockers and open work clearly right beside or below the item: `needs-detail` (cannot start until acceptance criteria are rewritten), `blocked` (waiting on an upstream issue or release), `deferred`, and cross-repo gates (e.g. `repo#N`). Record owner-only actions in `### To do` and open choices in `### Decisions`.
+- **Later.** Each later phase is a folded `<details><summary>Phase N: ...</summary>` list with the name of the milestone, in the order it will be worked, and `Backlog` comes last. Every open issue is in Now, Next or Later, so nothing is forgotten.
+- **Done.** Fold completed phases under `## Done` with `<details><summary>Phase N: ... (version)</summary>` so the pinned roadmap keeps release history scannable without cluttering active work.
+- **Plan.** One row for each milestone with open issues, except `Backlog`, under the name of the milestone. Mark active work **Now**, the next queued phase **Next**, and later phases **Later**.
 - **Needs you.** It comes before the plan. **Decisions** lists every open `decision` with the recommendation and with what happens without an answer, each in one line; the owner answers with a comment on the issue. A decision that was answered but is not recorded yet says **Answered**, and a closed one is removed. **To do** is what only the owner can do, and what waits for it. A part with nothing in it says "None".
 - **Nothing else.** How to work is in this file and in `CONTRIBUTING.md`.
 

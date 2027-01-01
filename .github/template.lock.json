@@ -50,7 +50,7 @@
     },
     ".github/template.py": {
       "from": "base-template",
-      "sha256": "40b5bf03f43cdd948acff96c89fb59ef074f715622ea94564b9b04fb87e58b43"
+      "sha256": "14b1facd9e70e4e4d5e87381d96dffa6a79c161650dc8c936c086b159974601f"
     },
     ".github/test_oci.py": {
       "from": "base-template",
@@ -70,7 +70,7 @@
     },
     "docs/issues.md": {
       "from": "base-template",
-      "sha256": "32c9f75cc4ae833a121182b2ee7241f56ba8a29168d56f30478a2161d6eafa16"
+      "sha256": "54331ed2ae048d54f01912ddd7d6cfac42486ad0337e8a84c79023c651a2c705"
     },
     "docs/openapi.md": {
       "from": "base-template",
