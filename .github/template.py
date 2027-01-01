@@ -266,6 +266,36 @@ def title_type(is_template, old, new, notes):
     return kind, "!" if "### Breaking changes" in notes else ""
 
 
+def stale_template_prs(prs, template_name, target_version):
+    """Return open (number, branch, version) tuples for template-update PRs older than target_version."""
+    pattern = re.compile(rf"^(?:build|feat|fix)/{re.escape(template_name)}-(\d+-\d+-\d+)$")
+    target = number(target_version)
+    stale = []
+    for pr in prs:
+        branch = pr.get("headRefName", "")
+        match = pattern.match(branch)
+        if not match:
+            continue
+        version = match.group(1).replace("-", ".")
+        if number(version) < target:
+            stale.append((pr["number"], branch, version))
+    return stale
+
+
+def supersede_stale_prs(owner, repo, template_name, target_version, newer_ref, dry=False, run_gh=gh):
+    """Comment on and close open template-update PRs superseded by a newer version or PR."""
+    prs = json.loads(run_gh(owner, "pr", "list", "-R", repo, "--state", "open", "--json", "number,headRefName,title", "--limit", "100"))
+    stale = stale_template_prs(prs, template_name, target_version)
+    for num, branch, version in stale:
+        if dry:
+            print(f"  would close stale PR #{num} ({branch}): {template_name} {version} superseded by {newer_ref}")
+        else:
+            comment = f"Superseded by {newer_ref}."
+            run_gh(owner, "pr", "close", "-R", repo, str(num), "--comment", comment)
+            print(f"  closed stale PR #{num} ({branch}): {comment}")
+    return stale
+
+
 def update(repo, parent, dry):
     owner = repo.split("/")[0]
     with tempfile.TemporaryDirectory(prefix="template-") as folder:
@@ -276,16 +306,18 @@ def update(repo, parent, dry):
             raise CannotRun(f"{repo} has no template; give it one with --parent OWNER/NAME")
         release = latest(parent)
         new, old = release["tag_name"].removeprefix("v"), now.get("version", "")
+        name = parent.split("/")[1]
         if now.get("repository") == parent and old and number(old) >= number(new):
-            print(f"{repo}: {parent.split('/')[1]} {old} is the latest")
+            print(f"{repo}: {name} {old} is the latest")
+            supersede_stale_prs(owner, repo, name, old, f"{name} {old} on the default branch", dry=dry)
             return False
         template = clone(parent, Path(folder) / "template", release["tag_name"])
         changes = sync(root, template, parent, new)
-        name = parent.split("/")[1]
         print(f"{repo}: {name} {old or 'none'} -> {new}")
         for what, path in changes:
             print(f"  {what}  {path}")
         if dry:
+            supersede_stale_prs(owner, repo, name, new, f"{name} {new}", dry=True)
             return True
         kind = title_type(bool(config(root).get("provides")), old, new, release["body"] or "")
         kind, mark = (kind, "") if isinstance(kind, str) else kind
@@ -304,7 +336,9 @@ def update(repo, parent, dry):
             f"<details><summary>Release notes of {name} {new}</summary>\n\n{(release['body'] or '').strip()[:40000]}\n\n</details>"])
         # A number in the notes of the template would link to an issue here, so make them plain.
         body = re.sub(r"\[#(\d+)\]\(", r"[\1](", body)
-        print("  " + gh(owner, "pr", "create", "-R", repo, "--base", "main", "--head", branch, "--title", title, "--body-file", "-", data=body).strip())
+        pr_url = gh(owner, "pr", "create", "-R", repo, "--base", "main", "--head", branch, "--title", title, "--body-file", "-", data=body).strip()
+        print("  " + pr_url)
+        supersede_stale_prs(owner, repo, name, new, f"{name} {new} ({pr_url})", dry=False)
         return True
 
 
@@ -423,6 +457,36 @@ def self_test():
     expect("a new patch of a template", title_type(True, "1.0.0", "1.0.1", ""), ("fix", ""))
     expect("a breaking template", title_type(True, "0.1.0", "0.2.0", "### Breaking changes\n"), ("feat", "!"))
     expect("a repository that is no template", title_type(False, "1.0.0", "2.0.0", "### Breaking changes\n"), "build")
+    sample_prs = [
+        {"number": 10, "headRefName": "build/python-template-0-7-1", "title": "build(template): update python-template to 0.7.1"},
+        {"number": 11, "headRefName": "feat/python-template-0-8-0", "title": "feat(template): update python-template to 0.8.0"},
+        {"number": 12, "headRefName": "fix/python-template-0-8-1", "title": "fix(template): update python-template to 0.8.1"},
+        {"number": 13, "headRefName": "build/rust-template-0-7-0", "title": "build(template): update rust-template to 0.7.0"},
+        {"number": 14, "headRefName": "feat/python-template-docs", "title": "feat: document python-template"},
+        {"number": 15, "headRefName": "dependabot/pip/pytest-9.0", "title": "chore(deps): bump pytest"},
+    ]
+    expect("only older PRs for the same template match", stale_template_prs(sample_prs, "python-template", "0.8.0"), [(10, "build/python-template-0-7-1", "0.7.1")])
+    expect("newer target matches older feat PR too", stale_template_prs(sample_prs, "python-template", "0.8.2"), [
+        (10, "build/python-template-0-7-1", "0.7.1"),
+        (11, "feat/python-template-0-8-0", "0.8.0"),
+        (12, "fix/python-template-0-8-1", "0.8.1"),
+    ])
+    calls = []
+
+    def fake_gh(owner, *args):
+        calls.append((owner, args))
+        if args[:2] == ("pr", "list"):
+            return json.dumps(sample_prs)
+        return ""
+
+    supersede_stale_prs("o", "o/app", "python-template", "0.8.0", "python-template 0.8.0", dry=True, run_gh=fake_gh)
+    expect("dry run lists PRs without closing", [c[1][:2] for c in calls], [("pr", "list")])
+    calls.clear()
+    closed = supersede_stale_prs("o", "o/app", "python-template", "0.8.0", "python-template 0.8.0 (https://github.com/o/app/pull/20)", dry=False, run_gh=fake_gh)
+    expect("live supersede closes only stale PRs", (len(closed), [c[1] for c in calls if c[1][:2] == ("pr", "close")]), (
+        1,
+        [("pr", "close", "-R", "o/app", "10", "--comment", "Superseded by python-template 0.8.0 (https://github.com/o/app/pull/20).")],
+    ))
     print(f"{sum(results)} of {len(results)} passed")
     return all(results)
 
