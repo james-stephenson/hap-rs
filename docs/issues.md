@@ -266,24 +266,15 @@ The pinned issue with the label `status` is the roadmap, written for a person wh
 - **Needs you.** It comes before the plan. **Decisions** lists every open `decision` with the recommendation and with what happens without an answer, each in one line; the owner answers with a comment on the issue. A decision that was answered but is not recorded yet says **Answered**, and a closed one is removed. **To do** is what only the owner can do, and what waits for it. A part with nothing in it says "None".
 - **Nothing else.** How to work is in this file and in `CONTRIBUTING.md`.
 
-**Add an item with the command, and not by hand.** It writes the line in the right form, refuses what does not belong there, and reads the plan again right before it writes, so that nothing of another session is lost. With `homebase-rs` (default; `add` is mutating and requires `confirm=true`):
-
-```json
-{"action": "check", "path": ".", "confirm": true, "fields": {"op": "issues", "add": 41, "before": 27}}
-{"action": "check", "path": ".", "confirm": true, "fields": {"op": "issues", "add": 41, "after": 27, "note": "Waits for the new phone."}}
-{"action": "check", "path": ".", "confirm": true, "fields": {"op": "issues", "add": 41, "under": "Phase 6"}}
-```
-
-CLI and Python fallback (also used in CI):
+**Add an item with the command, and not by hand.** It writes the line in the right form, refuses what does not belong there, and reads the plan again right before it writes, so that nothing of another session is lost:
 
 ```sh
-homebase-cli check issues --add 41 --before 27
 python3 .github/check_issues.py --add 41 --before 27
 python3 .github/check_issues.py --add 41 --after 27 --note "Waits for the new phone."
 python3 .github/check_issues.py --add 41 --under "Phase 6"   # at the end of that list
 ```
 
-Whoever starts an item marks it, and whoever merges it ticks it. Ticked items stay until their phase is done. The checker reports a box that disagrees with its issue, a title that is written out and an open issue that is missing. Someone who reads the text and not the page, such as an agent, gets the plan with its titles from `github action=check` with `fields: {op: "issues", plan: true}` (or `homebase-cli check issues --plan`; fallback: `python3 .github/check_issues.py --plan`). Every pull request shows that report as a warning, which blocks nothing: bring the plan up to date when you see it.
+Whoever starts an item marks it, and whoever merges it ticks it. Ticked items stay until their phase is done. The checker reports a box that disagrees with its issue, a title that is written out and an open issue that is missing. Someone who reads the text and not the page, such as an agent, gets the plan with its titles from `python3 .github/check_issues.py --plan`. Every pull request shows that report as a warning, which blocks nothing: bring the plan up to date when you see it.
 
 ### Decisions
 
@@ -310,33 +301,15 @@ In a public repository, a new fault that lets someone bypass authentication, cra
 
 ## 12. Checking
 
-Locally, use `homebase-rs`'s `github action=check` (`fields: {op: "issues", ...}`) or `homebase-cli check issues` as the default. `.github/check_issues.py` (Python 3 and `gh`) is the implementation used in GitHub Actions and the fallback when `homebase-rs` is not installed. It checks what a program can: the title, the labels, the milestone, the required sections and leftover placeholders. Whether a criterion is any good is still for a person to judge.
-
-With `homebase` (`github action=check`):
-
-```json
-{"action": "check", "path": ".", "fields": {"op": "issues", "template": "bug"}}
-{"action": "check", "path": ".", "fields": {"op": "issues", "draft": "body.md", "title": "...", "labels": "bug,P2"}}
-{"action": "check", "path": ".", "fields": {"op": "issues", "numbers": [12, 13]}}
-{"action": "check", "path": ".", "fields": {"op": "issues", "plan": true}}
-{"action": "check", "path": ".", "fields": {"op": "issues", "pull_request": true}}
-{"action": "check", "path": ".", "confirm": true, "fields": {"op": "issues", "add": 41, "before": 27}}
-```
-
-With `homebase-cli` or the Python fallback (and in CI):
+`.github/check_issues.py` (Python 3 and `gh`) checks what a program can: the title, the labels, the milestone, the required sections and leftover placeholders. Whether a criterion is any good is still for a person to judge.
 
 ```sh
-homebase-cli check issues --template bug                                  # an empty body to fill in
-homebase-cli check issues --draft body.md --title "..." --labels bug,P2   # before filing: must pass
-homebase-cli check issues 12 13                                           # issues that exist
-homebase-cli check issues --plan                                          # status issue plan with titles
-homebase-cli check issues --pull-request                                  # check PR issue links
-homebase-cli check issues                                                 # every open issue, the status issue, and decisions closed without a record
-
-python3 .github/check_issues.py --template bug
-python3 .github/check_issues.py --draft body.md --title "..." --labels bug,P2
-python3 .github/check_issues.py 12 13
-python3 .github/check_issues.py
+python3 .github/check_issues.py --template bug                                  # an empty body to fill in
+python3 .github/check_issues.py --draft body.md --title "..." --labels bug,P2   # before filing: must pass
+python3 .github/check_issues.py 12 13                                           # issues that exist
+python3 .github/check_issues.py --plan                                          # status issue plan with titles
+python3 .github/check_issues.py --pull-request                                  # check PR issue links
+python3 .github/check_issues.py                                                 # every open issue, the status issue, and decisions closed without a record
 ```
 
 Run it on the draft before filing an issue, and on the issue before starting work on it.
@@ -367,16 +340,16 @@ Run every check below before pushing or opening the pull request. Do not wait fo
 3. **Link type (`Closes #N` vs. `Refs #N`).**
    - Use `Closes #N` **only** when the merge satisfies every acceptance criterion on `#N` and `#N` has neither `needs-detail` nor `blocked`.
    - Use `Refs #N` when the pull request is partial, uses a workaround or pre-release (such as an `-rc` dependency), or leaves work waiting on an external blocker. Do **not** remove `blocked` just to make a `Closes #N` merge pass.
-4. **Validate every linked issue first.** `Refs #N` enforces the same issue structure rules as `Closes #N`—it only skips the `blocked` check. Run `github action=check` with `fields: {op: "issues", numbers: [N]}` (or `homebase-cli check issues N`; fallback: `python3 .github/check_issues.py N`) and confirm exit code `0` **before** opening the pull request or re-running the `conventional` job.
+4. **Validate every linked issue first.** `Refs #N` enforces the same issue structure rules as `Closes #N`—it only skips the `blocked` check. Run `python3 .github/check_issues.py N` and confirm exit code `0` **before** opening the pull request or re-running the `conventional` job.
 5. **Never remove `needs-detail` without passing the checker.** First fill in every required `##` section for the issue's type in the exact order listed in section 6 (for `blocked` issues, `## Depends on` must name the specific issue, version, or external event—never `None`). Only then remove `needs-detail`, and immediately re-run the check on `N`.
 
 ## 13. A complete example
 
-Title: `Health output of agw leaves out the write scope`. Labels: `bug`, `P2`.
+Title: `Health output of app leaves out the write scope`. Labels: `bug`, `P2`.
 
 ```markdown
 ## Problem
-A person cannot tell from `agw health --details` whether a gateway is limited to
+A person cannot tell from `app health --details` whether a gateway is limited to
 the sandbox space, so a live test can be pointed at the everyday gateway by mistake.
 
 ## Observed
@@ -386,7 +359,7 @@ the sandbox space, so a live test can be pointed at the everyday gateway by mist
 
 ## Reproduce
 1. Start a gateway with `API_WRITE_SCOPE_SPACES=SANDBOX`.
-2. Run `agw health --details`.
+2. Run `app health --details`.
 
 ## Actual
 There is no `write_scope` in the output.
@@ -395,7 +368,7 @@ There is no `write_scope` in the output.
 `write_scope` is shown with `active` and `spaces`, as `/v1/health/details` returns it.
 
 ## Cause
-Confirmed: `c_health` in `clients/agw/agw` copies a fixed list of keys, and
+Confirmed: `c_health` in `clients/app/app` copies a fixed list of keys, and
 `write_scope` is not in it. The server already returns the value.
 
 ## Acceptance

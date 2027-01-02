@@ -25,7 +25,7 @@ python3 .github/run_on.py github --pull-requests   # and the checks of pull requ
 
 - **The owner decides about it,** because GitHub counts minutes in a private repository. A public one has them for free.
 - `local` turns Actions off, so nothing can use minutes by accident. The setting is on GitHub and counts for everyone at once.
-- With `github`, a private repository uses minutes only when someone starts a release. Pull requests are still checked locally with `github action=check` (`fields: {op: "pull_request", pr: NUMBER, merge: true}`, `confirm=true`) or `homebase-cli check pull-request NUMBER --merge` (CI and fallback: `python3 .github/check_pull_request.py NUMBER --merge`), unless `--pull-requests` was given.
+- With `github`, a private repository uses minutes only when someone starts a release. Pull requests are still checked locally with `python3 .github/check_pull_request.py NUMBER --merge`, unless `--pull-requests` was given.
 - On your own machine, everything is built in a temporary clone of `main`. It needs what the project needs to build. For programs for Linux that is `zig` and `cargo-zigbuild`.
 - `scripts/release-check.sh`, when there is one, replaces the checks that run before a release on your own machine: format, Clippy and tests in Rust, `make check` and `make test` in Python.
 
@@ -79,7 +79,7 @@ This is enforced:
 | `SHA256SUMS`, with every other file | Every release |
 | `NAME-VERSION-TARGET.tar.gz`, one for each kind of computer, with the target as Rust names it | A release with programs |
 | `NAME-VERSION.openapi.json` | A release of an HTTP API ([openapi.md](openapi.md)) |
-| `NAME-VERSION.EXTENSION`, such as `agw-mcp-1.2.3.pyz` | A release with files that run on every computer |
+| `NAME-VERSION.EXTENSION`, such as `my-tool-1.2.3.pyz` | A release with files that run on every computer |
 
 - **Programs** are built side by side, one job for each line of `scripts/release-targets.txt`. It lists every kind of computer that is supported. A repository with programs that lists none is not released, unless it says `none # the reason`. The release stops when an archive is missing. `scripts/release-target.sh VERSION TARGET` builds one of them and leaves the archive in `dist/`. A template for a language can bring that script.
 - **Anything else** is built by `scripts/release-files.sh VERSION`, also in `dist/`.

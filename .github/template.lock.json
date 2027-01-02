@@ -2,7 +2,7 @@
   "owned": {
     ".githooks/commit-msg": {
       "from": "base-template",
-      "sha256": "049fe2dac9a6646962f8c9e6369f5c67130f96f66ad766b15baf3e4b77c88cc5"
+      "sha256": "7107641b85eb5de2861049107be7598a8e51556b6768536fb9ba29be11eba5bb"
     },
     ".githooks/pre-push": {
       "from": "base-template",
@@ -18,7 +18,7 @@
     },
     ".github/check_pr_body.py": {
       "from": "base-template",
-      "sha256": "0935728e01903b55047b52a7a39281913f0dbe702db2784e32b4a3ce6af065de"
+      "sha256": "0a77689ded6e28f2127c1435eab2379af4258123a04944be6cfe489a165e52b6"
     },
     ".github/check_pull_request.py": {
       "from": "base-template",
@@ -66,11 +66,11 @@
     },
     "commitlint.config.mjs": {
       "from": "base-template",
-      "sha256": "8d92ab85a6547fa464cbb241638b08772cfcec9f7cabb39e3a6863c29b7a5b9e"
+      "sha256": "e5a165b42a243f3832f2eaec0de60bfe1382a92a6db976def00a2d3560598d30"
     },
     "docs/issues.md": {
       "from": "base-template",
-      "sha256": "54331ed2ae048d54f01912ddd7d6cfac42486ad0337e8a84c79023c651a2c705"
+      "sha256": "262cab4a8e51e28a2bf294b6402c4d2c925324ba57d9fa4f889a62353c6f008b"
     },
     "docs/openapi.md": {
       "from": "base-template",
@@ -78,7 +78,7 @@
     },
     "docs/releases.md": {
       "from": "base-template",
-      "sha256": "85c4b0f5c000c799fa6d09e850a6392f4c753abc0bbe97619d2ad5c304302f7e"
+      "sha256": "26faf470bfe7f43ba771324b6db85e385a143f5f69924803d20ef1e92fb4c5eb"
     },
     "docs/templates.md": {
       "from": "base-template",
@@ -103,10 +103,10 @@
       "rust-template": "dad1d497f6486bb70715c471378d81ec2981fdcbddc7f763afe51e001850ba25"
     },
     "AGENTS.md": {
-      "base-template": "9c3f948197a736003260311e047b7d2ae61790361169b8dcc6e1a202603ff994"
+      "base-template": "1dacc82e16e866ce096931e600d5c9afc065e20b53ca859faebda5b126377112"
     },
     "CONTRIBUTING.md": {
-      "base-template": "ff9cba5db0e6851bfec4c4607672d91c5d606c580fd99195ea28b04f28b25ec2",
+      "base-template": "b1f3ae74cca2c9b226d39e5a6d35a64c9490bc80368f9e6d9e0951778b0e2c6a",
       "rust-template": "685c6de8e16813f42082460e3a9ab4118046557623f8b6e37b4dd275d5ce6e3e"
     }
   },
